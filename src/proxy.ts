@@ -47,8 +47,9 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    // Not for static files or the crawler files (robots.txt, sitemap.xml,
-    // manifest, the IndexNow key) — nobody's signed in to those.
-    "/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|manifest.webmanifest|.*\\.(?:svg|png|jpg|jpeg|gif|webp|txt)$).*)",
+    // Not for static files, the crawler files (robots.txt, sitemap.xml,
+    // manifest, the IndexNow key) or Telegram's webhook — nobody's signed in
+    // to those, so the session refresh would be wasted work on every call.
+    "/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|manifest.webmanifest|api/telegram|.*\\.(?:svg|png|jpg|jpeg|gif|webp|txt)$).*)",
   ],
 };
