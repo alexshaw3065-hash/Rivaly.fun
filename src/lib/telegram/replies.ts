@@ -97,7 +97,7 @@ Please don't accept help from anyone who DMs you: they are not Rivaly.`,
 
   fallback: `Good question. I've passed it to the team and someone will reply here soon.`,
 
-  guardNotice: `I removed a message with a contract address that isn't Rivaly's. Official addresses are posted only in our Telegram group's announcements. Use /token for details.`,
+  guardNotice: `I removed a message with a contract address that isn't Rivaly's. Use /token for details.`,
 
   adminHelp: `Ref's admin commands:
 /whoami  Show this chat's id
@@ -123,11 +123,11 @@ export function tokenReply(f: ReplyFlags): string {
     return `The only official Rivaly token contract:
 ${f.officialCa}
 
-It's pinned in our Telegram group's announcements. Any other address is not ours.`;
+Any other address is not ours.`;
   }
   return `The Rivaly token launches on ${TOKEN_DATE}. Until then there is no official token: any RIVALY token you see is not ours, even if it uses our logo.
 
-The contract address will be posted only in our Telegram group's announcements. Never trust an address sent in a DM or a reply.`;
+Never trust an address sent in a DM or a reply.`;
 }
 
 /** Shown in Telegram's "/" menu. Members see these in the group and in DMs. */
