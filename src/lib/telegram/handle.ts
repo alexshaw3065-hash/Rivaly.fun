@@ -131,6 +131,17 @@ async function setup(cfg: BotConfig) {
 // people who joined within the last minute are greeted together. Best
 // effort: it lives in the warm serverless instance.
 const WELCOME_MERGE_MS = 60_000;
+// A welcome comes down once it's this old. Ref has no timer, so it's checked
+// whenever anything else happens in the chat: in a busy group that's on
+// time, in a quiet one nobody is there to see it linger.
+const WELCOME_TTL_MS = 20 * 60_000;
+
+async function clearOldWelcome(cfg: BotConfig, chatId: number) {
+  const prev = lastWelcome.get(chatId);
+  if (!prev || Date.now() - prev.at < WELCOME_TTL_MS) return;
+  lastWelcome.delete(chatId);
+  await call(cfg, "deleteMessage", { chat_id: chatId, message_id: prev.messageId }).catch(() => {});
+}
 const lastWelcome = new Map<number, { messageId: number; names: string[]; at: number }>();
 
 async function welcome(cfg: BotConfig, msg: TgMessage) {
@@ -160,6 +171,7 @@ export async function handleUpdate(cfg: BotConfig, update: TgUpdate): Promise<vo
     if (!isAdminChat) await welcome(cfg, msg);
     return;
   }
+  await clearOldWelcome(cfg, msg.chat.id);
 
   const text = msg.text ?? msg.caption ?? "";
 

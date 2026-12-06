@@ -134,3 +134,20 @@ test("bots joining aren't welcomed, and the admin chat gets no welcomes", async 
   await handleUpdate(cfg, join(-100555, "Founder"));
   assert.equal(calls.length, 0);
 });
+
+test("a welcome comes down on the next message once it's 20 minutes old", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 1_000_000 });
+  await handleUpdate(cfg, join(-100904, "Ada"));
+  const welcomeId = 1001;
+  t.mock.timers.tick(19 * 60_000);
+  await handleUpdate(cfg, msg("what a goal", { chat: { id: -100904, type: "supergroup" } }));
+  assert.equal(calls.filter((c) => c.method === "deleteMessage").length, 0, "still up at 19 minutes");
+  t.mock.timers.tick(2 * 60_000);
+  await handleUpdate(cfg, msg("lol", { chat: { id: -100904, type: "supergroup" } }));
+  const del = calls.filter((c) => c.method === "deleteMessage");
+  assert.equal(del.length, 1);
+  assert.equal(del[0].body.message_id, welcomeId);
+  // and only once
+  await handleUpdate(cfg, msg("again", { chat: { id: -100904, type: "supergroup" } }));
+  assert.equal(calls.filter((c) => c.method === "deleteMessage").length, 1);
+});
