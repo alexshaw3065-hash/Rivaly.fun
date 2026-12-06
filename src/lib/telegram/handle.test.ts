@@ -12,7 +12,8 @@ beforeEach(() => {
   globalThis.fetch = (async (url: string, init: { body: string }) => {
     const method = String(url).split("/").pop()!;
     calls.push({ method, body: JSON.parse(init.body) });
-    const result = method === "getChatMember" ? { status: memberStatus } : true;
+    const result =
+      method === "getChatMember" ? { status: memberStatus } : method === "sendMessage" ? { message_id: 1000 + calls.length } : true;
     return new Response(JSON.stringify({ ok: true, result }));
   }) as typeof fetch;
 });
@@ -93,5 +94,43 @@ test("other bots and channels are ignored", async () => {
 
 test("/whoami isn't answered in the public group once the admin chat is set", async () => {
   await handleUpdate(cfg, msg("/whoami"));
+  assert.equal(calls.length, 0);
+});
+
+test("private messages get nothing: Ref only talks in groups", async () => {
+  await handleUpdate(cfg, msg("how do fees work?", { chat: { id: 42, type: "private" } }));
+  await handleUpdate(cfg, msg("/start", { chat: { id: 42, type: "private" } }));
+  assert.equal(calls.length, 0);
+});
+
+const join = (chatId: number, ...names: string[]): TgUpdate => ({
+  update_id: ++n,
+  message: {
+    message_id: n,
+    chat: { id: chatId, type: "supergroup" },
+    from: ada,
+    new_chat_members: names.map((first_name, i) => ({ id: 100 + i, is_bot: first_name === "SomeBot", first_name })),
+  },
+});
+
+test("a newcomer gets a personal welcome with link buttons", async () => {
+  await handleUpdate(cfg, join(-100901, "Ada"));
+  assert.equal(calls.length, 1);
+  assert.match(String(calls[0].body.text), /^Welcome to Rivaly, Ada\./);
+  const kb = (calls[0].body.reply_markup as { inline_keyboard: { text: string; url: string }[][] }).inline_keyboard.flat();
+  assert.deepEqual(kb.map((b) => b.text), ["Open Rivaly", "How it works", "Follow on X"]);
+});
+
+test("joins within a minute share one welcome, and the old one is removed", async () => {
+  await handleUpdate(cfg, join(-100902, "Ada"));
+  await handleUpdate(cfg, join(-100902, "Tom", "Musa"));
+  assert.deepEqual(calls.map((c) => c.method), ["sendMessage", "deleteMessage", "sendMessage"]);
+  assert.equal(calls[1].body.message_id, 1001); // the first welcome's id, as the fake returned it
+  assert.match(String(calls[2].body.text), /^Welcome to Rivaly, Ada, Tom and Musa\./);
+});
+
+test("bots joining aren't welcomed, and the admin chat gets no welcomes", async () => {
+  await handleUpdate(cfg, join(-100903, "SomeBot"));
+  await handleUpdate(cfg, join(-100555, "Founder"));
   assert.equal(calls.length, 0);
 });

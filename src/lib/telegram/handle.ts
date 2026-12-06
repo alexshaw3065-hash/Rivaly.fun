@@ -4,7 +4,7 @@
 
 import { decide, type ForwardKind } from "./decide.ts";
 import { forwardText, targetFromForward, type Origin } from "./forward.ts";
-import { ADMIN_COMMANDS, MEMBER_COMMANDS, replies } from "./replies.ts";
+import { ADMIN_COMMANDS, MEMBER_COMMANDS, WELCOME_BUTTONS, replies, welcomeText } from "./replies.ts";
 
 type TgUser = { id: number; is_bot: boolean; first_name: string; username?: string };
 type TgChat = { id: number; type: "private" | "group" | "supergroup" | "channel"; title?: string };
@@ -18,6 +18,7 @@ type TgMessage = {
   text?: string;
   caption?: string;
   reply_to_message?: TgMessage;
+  new_chat_members?: TgUser[];
 };
 export type TgUpdate = { update_id: number; message?: TgMessage };
 
@@ -115,20 +116,52 @@ function allowAuto(chatId: number, topic: string): boolean {
   return true;
 }
 
+// Ref talks only in groups, so the "/" menu exists only there.
 async function setup(cfg: BotConfig) {
-  await call(cfg, "setMyCommands", { commands: MEMBER_COMMANDS, scope: { type: "default" } });
-  await call(cfg, "setMyCommands", { commands: MEMBER_COMMANDS, scope: { type: "all_private_chats" } });
+  await call(cfg, "deleteMyCommands", { scope: { type: "default" } });
+  await call(cfg, "deleteMyCommands", { scope: { type: "all_private_chats" } });
+  await call(cfg, "setMyCommands", { commands: MEMBER_COMMANDS, scope: { type: "all_group_chats" } });
   if (cfg.adminChatId) {
     await call(cfg, "setMyCommands", { commands: ADMIN_COMMANDS, scope: { type: "chat", chat_id: cfg.adminChatId } });
   }
 }
 
+// The latest welcome per chat. Ref deletes the previous one whenever it
+// greets someone new, so the group shows one welcome, not a wall of them;
+// people who joined within the last minute are greeted together. Best
+// effort: it lives in the warm serverless instance.
+const WELCOME_MERGE_MS = 60_000;
+const lastWelcome = new Map<number, { messageId: number; names: string[]; at: number }>();
+
+async function welcome(cfg: BotConfig, msg: TgMessage) {
+  const joined = (msg.new_chat_members ?? []).filter((u) => !u.is_bot).map((u) => u.first_name.trim() || "friend");
+  if (joined.length === 0) return;
+  const prev = lastWelcome.get(msg.chat.id);
+  const recent = prev && Date.now() - prev.at < WELCOME_MERGE_MS;
+  const names = recent ? [...prev.names, ...joined] : joined;
+  if (prev) await call(cfg, "deleteMessage", { chat_id: msg.chat.id, message_id: prev.messageId }).catch(() => {});
+  const sent = (await call(cfg, "sendMessage", {
+    chat_id: msg.chat.id,
+    text: welcomeText(names),
+    reply_markup: WELCOME_BUTTONS,
+    ...QUIET,
+  })) as { message_id: number };
+  lastWelcome.set(msg.chat.id, { messageId: sent.message_id, names, at: Date.now() });
+}
+
 export async function handleUpdate(cfg: BotConfig, update: TgUpdate): Promise<void> {
   const msg = update.message;
   if (!msg || msg.from?.is_bot) return;
-  if (msg.chat.type === "channel") return;
-  const text = msg.text ?? msg.caption ?? "";
+  // Ref only talks in groups: private messages and channels get nothing.
+  if (msg.chat.type === "channel" || msg.chat.type === "private") return;
   const isAdminChat = !!cfg.adminChatId && String(msg.chat.id) === cfg.adminChatId;
+
+  if (msg.new_chat_members?.length) {
+    if (!isAdminChat) await welcome(cfg, msg);
+    return;
+  }
+
+  const text = msg.text ?? msg.caption ?? "";
 
   // An admin replying to one of the bot's forwards: post it where it came from.
   const parent = msg.reply_to_message;
@@ -152,7 +185,7 @@ export async function handleUpdate(cfg: BotConfig, update: TgUpdate): Promise<vo
 
   const d = decide({
     text,
-    isPrivate: msg.chat.type === "private",
+    isPrivate: false, // private chats never get this far
     isAdminChat,
     botUsername: cfg.username,
     repliedToBot: parent?.from?.username?.toLowerCase() === cfg.username,
@@ -161,8 +194,8 @@ export async function handleUpdate(cfg: BotConfig, update: TgUpdate): Promise<vo
   });
 
   if (d.special === "whoami") {
-    // Only where it's useful: privately, in the admin chat, or before one is set.
-    if (msg.chat.type === "private" || isAdminChat || !cfg.adminChatId) {
+    // Only where it's useful: in the admin chat, or before one is set.
+    if (isAdminChat || !cfg.adminChatId) {
       await replyTo(cfg, msg, `This chat's id: ${msg.chat.id}`);
     }
     return;

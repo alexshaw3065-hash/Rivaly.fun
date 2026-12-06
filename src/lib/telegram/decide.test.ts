@@ -116,3 +116,12 @@ test("token and status replies switch when the token and mainnet are live", () =
   assert.match(statusReply(live), /live with real money/);
   assert.doesNotMatch(statusReply(live), /launches on/);
 });
+
+test("names in a welcome read naturally", async () => {
+  const { joinNames } = await import("./replies.ts");
+  assert.equal(joinNames(["Ada"]), "Ada");
+  assert.equal(joinNames(["Ada", "Tom"]), "Ada and Tom");
+  assert.equal(joinNames(["Ada", "Tom", "Musa"]), "Ada, Tom and Musa");
+  assert.equal(joinNames(["Ada", "Tom", "Musa", "Kemi"]), "Ada, Tom, Musa and 1 other");
+  assert.equal(joinNames(["Ada", "Tom", "Musa", "Kemi", "Lu"]), "Ada, Tom, Musa and 2 others");
+});

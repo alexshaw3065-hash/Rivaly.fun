@@ -32,7 +32,7 @@ export const replies = {
 Ask me anything, or pick one:
 ${MENU}`,
 
-  help: `I'm Ref, Rivaly's assistant. Tag me, reply to one of my messages, or message me privately.
+  help: `I'm Ref, Rivaly's assistant. Tag me or reply to one of my messages here in the group.
 
 ${MENU}`,
 
@@ -149,3 +149,31 @@ export const ADMIN_COMMANDS = [
   { command: "setup", description: "Refresh the command menus" },
   { command: "help", description: "Admin help" },
 ];
+
+/** "Ada", "Ada and Tom", "Ada, Tom and Musa", "Ada, Tom, Musa and 3 others" */
+export function joinNames(names: string[]): string {
+  const shown = names.slice(0, 3);
+  const rest = names.length - shown.length;
+  if (rest > 0) return `${shown.join(", ")} and ${rest} ${rest === 1 ? "other" : "others"}`;
+  if (shown.length <= 1) return shown[0] ?? "";
+  return `${shown.slice(0, -1).join(", ")} and ${shown[shown.length - 1]}`;
+}
+
+/** Ref's greeting when people join the group. Rose only runs the captcha. */
+export function welcomeText(names: string[]): string {
+  return `Welcome to Rivaly, ${joinNames(names)}.
+
+Make a call on a match, others back you or take you on, and the winners get paid.
+
+Our team will never message you first, and we will never ask for your seed phrase.`;
+}
+
+export const WELCOME_BUTTONS = {
+  inline_keyboard: [
+    [
+      { text: "Open Rivaly", url: "https://www.rivaly.fun" },
+      { text: "How it works", url: "https://www.rivaly.fun/docs" },
+    ],
+    [{ text: "Follow on X", url: "https://x.com/Rivaly_fun" }],
+  ],
+};
