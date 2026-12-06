@@ -27,12 +27,12 @@ const MENU = `/about  What Rivaly is
 /safety  Staying safe`;
 
 export const replies = {
-  start: `Welcome to Rivaly: social prediction for sport. Make a call on a match, others back you or take you on, and the winners get paid.
+  start: `I'm Ref, Rivaly's assistant. Rivaly is social prediction for sport: make a call on a match, others back you or take you on, and the winners get paid.
 
 Ask me anything, or pick one:
 ${MENU}`,
 
-  help: `I'm the Rivaly assistant. Tag me, reply to one of my messages, or message me privately.
+  help: `I'm Ref, Rivaly's assistant. Tag me, reply to one of my messages, or message me privately.
 
 ${MENU}`,
 
@@ -99,7 +99,7 @@ Please don't accept help from anyone who DMs you: they are not Rivaly.`,
 
   guardNotice: `I removed a message with a contract address that isn't Rivaly's. Official addresses are posted only by @Rivaly_fun. Use /token for details.`,
 
-  adminHelp: `Rivaly admin commands:
+  adminHelp: `Ref's admin commands:
 /whoami  Show this chat's id
 /setup  Refresh the bot's command menus
 
