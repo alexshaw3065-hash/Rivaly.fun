@@ -1,0 +1,194 @@
+// Carries out what decide() chose for one Telegram update: reply, delete,
+// forward to the admin chat, or post an admin's reply back in the group.
+// Called from /api/telegram, which Telegram calls for every new message.
+
+import { decide, type ForwardKind } from "./decide.ts";
+import { forwardText, targetFromForward, type Origin } from "./forward.ts";
+import { ADMIN_COMMANDS, MEMBER_COMMANDS, replies } from "./replies.ts";
+
+type TgUser = { id: number; is_bot: boolean; first_name: string; username?: string };
+type TgChat = { id: number; type: "private" | "group" | "supergroup" | "channel"; title?: string };
+type TgMessage = {
+  message_id: number;
+  message_thread_id?: number;
+  is_topic_message?: boolean;
+  from?: TgUser;
+  sender_chat?: { id: number };
+  chat: TgChat;
+  text?: string;
+  caption?: string;
+  reply_to_message?: TgMessage;
+};
+export type TgUpdate = { update_id: number; message?: TgMessage };
+
+export type BotConfig = {
+  token: string;
+  /** Lowercase, without "@". */
+  username: string;
+  adminChatId: string;
+  officialCa: string;
+  mainnetLive: boolean;
+  watchNames: string[];
+};
+
+export function configFromEnv(): BotConfig | null {
+  const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
+  const username = process.env.TELEGRAM_BOT_USERNAME?.trim().replace(/^@/, "").toLowerCase();
+  if (!token || !username) return null;
+  return {
+    token,
+    username,
+    adminChatId: process.env.TELEGRAM_ADMIN_CHAT_ID?.trim() ?? "",
+    officialCa: process.env.TELEGRAM_OFFICIAL_CA?.trim() ?? "",
+    mainnetLive: process.env.TELEGRAM_MAINNET_LIVE?.trim() === "1",
+    watchNames: (process.env.TELEGRAM_WATCH_NAMES ?? "")
+      .split(",")
+      .map((n) => n.trim().replace(/^@/, "").toLowerCase())
+      .filter(Boolean),
+  };
+}
+
+async function call(cfg: BotConfig, method: string, body: Record<string, unknown>): Promise<unknown> {
+  const res = await fetch(`https://api.telegram.org/bot${cfg.token}/${method}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = (await res.json().catch(() => null)) as { ok?: boolean; result?: unknown; description?: string } | null;
+  // Never log the URL: it contains the token.
+  if (!data?.ok) throw new Error(`telegram ${method} failed: ${data?.description ?? res.status}`);
+  return data.result;
+}
+
+const QUIET = { link_preview_options: { is_disabled: true } };
+
+function replyTo(cfg: BotConfig, msg: TgMessage, text: string) {
+  return call(cfg, "sendMessage", {
+    chat_id: msg.chat.id,
+    text,
+    message_thread_id: msg.is_topic_message ? msg.message_thread_id : undefined,
+    reply_parameters: { message_id: msg.message_id, allow_sending_without_reply: true },
+    ...QUIET,
+  });
+}
+
+function senderName(msg: TgMessage): string {
+  const u = msg.from;
+  if (!u) return "someone";
+  return u.username ? `@${u.username}` : `${u.first_name} (id ${u.id})`;
+}
+
+async function forward(cfg: BotConfig, kind: ForwardKind, msg: TgMessage, text: string) {
+  if (!cfg.adminChatId) return;
+  const origin: Origin = {
+    chatId: msg.chat.id,
+    messageId: msg.message_id,
+    threadId: msg.is_topic_message ? msg.message_thread_id : undefined,
+    isPrivate: msg.chat.type === "private",
+    sender: senderName(msg),
+  };
+  await call(cfg, "sendMessage", { chat_id: cfg.adminChatId, text: forwardText(kind, origin, text), ...QUIET });
+}
+
+async function isGroupAdmin(cfg: BotConfig, msg: TgMessage): Promise<boolean> {
+  // Posting "as the group" is something only admins can do.
+  if (msg.sender_chat?.id === msg.chat.id) return true;
+  if (!msg.from) return false;
+  try {
+    const m = (await call(cfg, "getChatMember", { chat_id: msg.chat.id, user_id: msg.from.id })) as { status?: string };
+    return m.status === "administrator" || m.status === "creator";
+  } catch {
+    return false; // when unsure, guard
+  }
+}
+
+// Unprompted answers on one topic, at most once per chat per few minutes, so
+// three people asking "wen token" don't get three copies. Best effort: it
+// lives in the warm serverless instance, and that's enough for this.
+const AUTO_GAP_MS = 3 * 60_000;
+const lastAuto = new Map<string, number>();
+function allowAuto(chatId: number, topic: string): boolean {
+  const key = `${chatId}:${topic}`;
+  const now = Date.now();
+  if (now - (lastAuto.get(key) ?? 0) < AUTO_GAP_MS) return false;
+  lastAuto.set(key, now);
+  return true;
+}
+
+async function setup(cfg: BotConfig) {
+  await call(cfg, "setMyCommands", { commands: MEMBER_COMMANDS, scope: { type: "default" } });
+  await call(cfg, "setMyCommands", { commands: MEMBER_COMMANDS, scope: { type: "all_private_chats" } });
+  if (cfg.adminChatId) {
+    await call(cfg, "setMyCommands", { commands: ADMIN_COMMANDS, scope: { type: "chat", chat_id: cfg.adminChatId } });
+  }
+}
+
+export async function handleUpdate(cfg: BotConfig, update: TgUpdate): Promise<void> {
+  const msg = update.message;
+  if (!msg || msg.from?.is_bot) return;
+  if (msg.chat.type === "channel") return;
+  const text = msg.text ?? msg.caption ?? "";
+  const isAdminChat = !!cfg.adminChatId && String(msg.chat.id) === cfg.adminChatId;
+
+  // An admin replying to one of the bot's forwards: post it where it came from.
+  const parent = msg.reply_to_message;
+  if (isAdminChat && parent?.from?.username?.toLowerCase() === cfg.username && !text.startsWith("/")) {
+    const target = targetFromForward(parent.text ?? "");
+    if (!target) return;
+    await call(cfg, "copyMessage", {
+      chat_id: target.chatId,
+      from_chat_id: msg.chat.id,
+      message_id: msg.message_id,
+      message_thread_id: target.threadId,
+      reply_parameters: { message_id: target.messageId, allow_sending_without_reply: true },
+    });
+    await call(cfg, "setMessageReaction", {
+      chat_id: msg.chat.id,
+      message_id: msg.message_id,
+      reaction: [{ type: "emoji", emoji: "👍" }],
+    }).catch(() => {});
+    return;
+  }
+
+  const d = decide({
+    text,
+    isPrivate: msg.chat.type === "private",
+    isAdminChat,
+    botUsername: cfg.username,
+    repliedToBot: parent?.from?.username?.toLowerCase() === cfg.username,
+    watchNames: cfg.watchNames,
+    flags: { officialCa: cfg.officialCa, mainnetLive: cfg.mainnetLive },
+  });
+
+  if (d.special === "whoami") {
+    // Only where it's useful: privately, in the admin chat, or before one is set.
+    if (msg.chat.type === "private" || isAdminChat || !cfg.adminChatId) {
+      await replyTo(cfg, msg, `This chat's id: ${msg.chat.id}`);
+    }
+    return;
+  }
+  if (d.special === "setup") {
+    await setup(cfg);
+    await replyTo(cfg, msg, "Command menus updated.");
+    return;
+  }
+
+  if (d.guard) {
+    if (await isGroupAdmin(cfg, msg)) return;
+    await call(cfg, "deleteMessage", { chat_id: msg.chat.id, message_id: msg.message_id }).catch(() => {});
+    await call(cfg, "sendMessage", {
+      chat_id: msg.chat.id,
+      text: replies.guardNotice,
+      message_thread_id: msg.is_topic_message ? msg.message_thread_id : undefined,
+      ...QUIET,
+    });
+    await forward(cfg, "removed", msg, text);
+    return;
+  }
+
+  const sendReply = d.reply && (!d.autoTopic || allowAuto(msg.chat.id, d.autoTopic));
+  await Promise.all([
+    sendReply ? replyTo(cfg, msg, d.reply!) : null,
+    d.forward ? forward(cfg, d.forward, msg, text) : null,
+  ]);
+}
