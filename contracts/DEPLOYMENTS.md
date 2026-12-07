@@ -24,6 +24,6 @@ Test money only: the token is our own **Test USDC** (SPEC §9, decision D1).
 
 **Limits at deploy** (SPEC §3): $1 minimum stake, $1m maximum stake, $100m per room, no total cap.
 
-**End-to-end run** (`script/E2E.s.sol`, run 1): win/lose, void, a one-sided room, a corrected result, a refund before kick-off, host and Rivaly fees, a gasless withdraw, and voiding an expired room, with every payout checked against the app's `planSettlement`. Status: stage 1 (stakes, refund) passed 2026-12-07; stages 2–4 in progress.
+**End-to-end run** (`script/E2E.s.sol`, run 1): win/lose, void, a one-sided room, a corrected result, a refund before kick-off, host and Rivaly fees, a gasless withdraw, and voiding an expired room, with every payout checked against the app's `planSettlement`. Status: stages 1–3 (stakes, refund, results, correction, payouts, fees, gasless send) passed 2026-12-07; stage 4 (void an expired room) runs once R5 expires (unix 1796743041).
 
 Source verification: `forge verify-contract --verifier sourcify --verifier-url https://contracts.conduit.xyz/ <address> <path>:<Contract>`.
