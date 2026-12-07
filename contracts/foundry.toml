@@ -1,0 +1,41 @@
+# Rivaly contracts (Elysium). Spec: SPEC.md. Built and tested with Foundry.
+[profile.default]
+src = "src"
+test = "test"
+script = "script"
+out = "out"
+libs = ["dependencies"]
+solc_version = "0.8.30"
+evm_version = "cancun"          # Elysium runs PUSH0, MCOPY, TSTORE (checked 2026-12-07); not prague
+optimizer = true
+optimizer_runs = 10_000
+via_ir = false
+bytecode_hash = "none"
+cbor_metadata = false
+fs_permissions = [{ access = "read", path = "./test/fixtures" }, { access = "write", path = "./cache/invariant-stats.csv" }]
+
+[profile.default.fuzz]
+runs = 10_000
+
+[profile.default.invariant]
+runs = 512
+depth = 200
+fail_on_revert = false
+
+# Long runs before a deploy: FOUNDRY_PROFILE=deep forge test
+[profile.deep.fuzz]
+runs = 100_000
+
+[profile.deep.invariant]
+runs = 4_096
+depth = 500
+
+[profile.default.lint]
+# block-timestamp: kick-off, expiry and the 30-minute correction window are time
+# rules by design. The sequencer sets block times; the app keeps a 60-second
+# buffer before kick-off, and every window is hours or days, not seconds.
+exclude_lints = ["block-timestamp"]
+
+[rpc_endpoints]
+elysium_testnet = "https://testnet-rpc.elysium.kinetiq.xyz"
+elysium = "https://rpc.elysium.kinetiq.xyz"

@@ -147,7 +147,7 @@ Every function that moves USDC is protected against re-entry. Each one finishes 
 
 1. **If the room doesn't exist yet**, this stake opens it with the signed rules. It checks:
    - `rivalyBps + hostBps ≤ 600`;
-   - `host` isn't zero, this contract or `RivalyTransfers`;
+   - `host` isn't zero or this contract (the server always sets it to the room creator's own wallet);
    - `now < lockAt ≤ now + 180 days`;
    - `lockAt + 1 day ≤ expiresAt ≤ lockAt + 21 days`.
 
@@ -156,7 +156,7 @@ Every function that moves USDC is protected against re-entry. Each one finishes 
 3. It checks that:
    - the room is open (`now < lockAt` and no result);
    - `side` is yes or no;
-   - this person has no position in the room yet;
+   - this person has no active position in the room yet. Someone whose stake was refunded before kick-off (6.2) can stake again, as on Solana; settlement then counts only their new stake;
    - `minStakeCents ≤ amountCents ≤ maxStakeCents`;
    - the room's pool stays ≤ `maxPoolCents`;
    - `liabilitiesCents` stays ≤ `maxTotalHeldCents`.
@@ -172,6 +172,8 @@ Every function that moves USDC is protected against re-entry. Each one finishes 
 **Who:** relayer only. **When:** the room is open: before `lockAt`, with no result.
 
 This is for a stake that landed on chain but that the app couldn't record. It marks the position `Refunded`, takes it off the side total, the count and `liabilitiesCents`, sends the full stake to the staker and emits `StakeRefunded`. After kick-off it reverts with `RefundAfterLock`: the stake then plays and is paid like any other. This is the rule from the earlier Solana security review.
+
+If that person stakes again, their new stake gets a new place in `stakers[]`, and settlement skips the old one.
 
 ### 6.3 `resolve(roomId, outcome)`
 **Who:** resolver only. **When:** the room exists, has no result, and `now < expiresAt`. Yes and no also need `now ≥ lockAt`; void doesn't.
@@ -359,6 +361,12 @@ Plus two more:
 10. **Rules are frozen:** a room's host, fees and times never change after its first stake.
 
 ---
+
+## 12a. What the contract trusts
+
+- **The resolver, for results.** The 30-minute window and the owner's correction are the safety net (§1).
+- **Elysium's sequencer, for the time.** Kick-off, expiry and the window are all time rules. Block times are set by the sequencer, a single operator, so they can differ slightly from real time. The app stops taking stakes 60 seconds before kick-off, and every other window is 30 minutes or longer, so a skew of seconds changes nothing.
+- **The token and Permit2.** Both addresses are fixed at deployment. The contract also checks that each stake arrives in full (6.1, step 6).
 
 ## 13. Deliberately left out
 
