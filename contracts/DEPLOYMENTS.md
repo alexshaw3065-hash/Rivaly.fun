@@ -1,0 +1,29 @@
+# Deployments
+
+Every Rivaly contract on a live chain. The source of each is published (Sourcify, shown in the explorer), so anyone can read exactly what it does. Built from this folder with the settings in `foundry.toml` (solc 0.8.30, `cancun`, optimizer 10,000 runs) by `script/Deploy.s.sol`.
+
+## Elysium testnet (chain 99801), 2026-12-07
+
+Test money only: the token is our own **Test USDC** (SPEC §9, decision D1).
+
+| Contract | Address |
+|---|---|
+| Test USDC (`tUSDC`, 6 decimals) | [`0x65ec50a48Eb82731E3B677A84352f5BE5849A482`](https://test-explorer.elysium.kinetiq.xyz/address/0x65ec50a48Eb82731E3B677A84352f5BE5849A482) |
+| RivalyRooms (escrow) | [`0xCc607Cc47946487255612F43E4d751eAFdcfC466`](https://test-explorer.elysium.kinetiq.xyz/address/0xCc607Cc47946487255612F43E4d751eAFdcfC466) |
+| RivalyTransfers (gasless sends) | [`0x3f6791151148e4F689AB0D0d30ea831536a895Bd`](https://test-explorer.elysium.kinetiq.xyz/address/0x3f6791151148e4F689AB0D0d30ea831536a895Bd) |
+| Permit2 (Uniswap's, not ours) | `0x000000000022D473030F116dDEE9F6B43aC78BA3` |
+
+**Who controls what** (SPEC §1):
+
+| Role | Address | Can |
+|---|---|---|
+| Owner and treasury | `0x78CC13C7763d3A0559Fa2215b33eCabE70f9eC9d` | Settings, pause new stakes, correct a result once inside its 30-minute window. Can't move anyone's money. Mainnet: a Safe multisig. |
+| Relayer | `0xc7436Ed2254EE16F24C5ABb0289769a07b8586c6` | Submit stakes users signed; refund a stake before kick-off. |
+| Resolver | `0x775AC8aC969Fc505497E26d850C8BE5290a08C03` | Post results. |
+| Welcome wallet | `0xD25acc18EFd5F643A91ABa3Db2eFF7F460a11Ca5` | Send sign-up grants. Not a contract role. |
+
+**Limits at deploy** (SPEC §3): $1 minimum stake, $1m maximum stake, $100m per room, no total cap.
+
+**End-to-end run** (`script/E2E.s.sol`, run 1): win/lose, void, a one-sided room, a corrected result, a refund before kick-off, host and Rivaly fees, a gasless withdraw, and voiding an expired room, with every payout checked against the app's `planSettlement`. Status: stage 1 (stakes, refund) passed 2026-12-07; stages 2–4 in progress.
+
+Source verification: `forge verify-contract --verifier sourcify --verifier-url https://contracts.conduit.xyz/ <address> <path>:<Contract>`.
