@@ -77,6 +77,12 @@ export function useStake() {
           setPhase("idle");
           return prep;
         }
+        if (!("transactionBase64" in prep)) {
+          // Elysium rooms are signed with the EVM wallet (Phase 5). Their switches
+          // are off until then, so this is never reached in normal use.
+          setPhase("idle");
+          return { ok: false, error: "This room isn't open for stakes from the app yet." };
+        }
 
         setPhase("confirm");
         let signedBase64: string;

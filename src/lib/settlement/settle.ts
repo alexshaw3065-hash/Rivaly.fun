@@ -19,6 +19,7 @@ import { planSettlement } from "./payouts";
 import { payProgramRoom } from "./settle-program";
 import { programRoomOf, refundProgramStake } from "@/lib/escrow/program-recovery";
 import { readChainRoom } from "@/lib/escrow/program";
+import { elysiumRoomOf, recoverElysiumStakes } from "@/lib/chain/stake-flow";
 
 type Admin = ReturnType<typeof createAdminClient>;
 
@@ -317,6 +318,8 @@ async function recoverStakes(admin: Admin): Promise<number> {
     .limit(20);
   let handled = 0;
   for (const intent of data ?? []) {
+    // Elysium stakes are finished from their queue rows (recoverElysiumStakes), never from Solana.
+    if (elysiumRoomOf(intent)) continue;
     if (!intent.tx_signature) {
       await admin.from("stake_intents").update({ status: "failed", error: intent.error ?? "never sent" }).eq("id", intent.id);
       continue;
@@ -387,7 +390,12 @@ export async function settleDueRooms(budgetMs = 45_000): Promise<SettleRunResult
         .then(() => undefined, () => undefined);
     }
   }
-  const recovered = await recoverStakes(admin).catch(() => 0);
+  const recovered =
+    (await recoverStakes(admin).catch(() => 0)) +
+    (await recoverElysiumStakes(admin).catch((e) => {
+      console.error("[settlement] elysium stake recovery:", e instanceof Error ? e.message : e);
+      return 0;
+    }));
   await recoverClaims(admin).catch((e) => console.error("[settlement] claim recovery:", e instanceof Error ? e.message : e));
 
   // Reconciliation: escrow must always hold at least what open rooms owe.

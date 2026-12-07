@@ -20,6 +20,19 @@ import { buildProgramStakeTransaction, PROGRAM_MAX_LOCK_AHEAD_SECONDS, readChain
 import { programRoomOf, refundProgramStake } from "@/lib/escrow/program-recovery";
 import type { StakeArgsInput } from "@/lib/escrow/program-codec";
 import type { EntrySide } from "@/lib/types";
+import {
+  createPayload,
+  elysiumReady,
+  elysiumRoomOf,
+  evmAddress,
+  joinTerms,
+  newRoomTerms,
+  prepareElysium,
+  submitElysium,
+  walletCents,
+} from "@/lib/chain/stake-flow";
+import { StakeError, type RoomTerms } from "@/lib/chain/stakes";
+import type { Hex } from "viem";
 
 // Every stake is a gasless on-chain transfer from the user's own embedded
 // wallet into Rivaly's escrow, in two steps:
@@ -59,7 +72,13 @@ export type StakeRequest =
 export type MoneyErrorCode = "not_signed_in" | "insufficient_balance" | "no_wallet";
 type Fail = { ok: false; error: string; code?: MoneyErrorCode };
 
-export type PrepareResult = { ok: true; intentId: string; transactionBase64: string } | Fail;
+// Solana rooms get a transaction to sign; Elysium rooms get the stake's
+// terms (`draft`, bigints as "123n" strings), which the browser turns into
+// the EIP-712 messages to sign with stakeMessages(draftFromJson(draft)).
+export type PrepareResult =
+  | { ok: true; intentId: string; transactionBase64: string }
+  | { ok: true; intentId: string; chain: "elysium"; draft: unknown }
+  | Fail;
 export type SubmitResult = { ok: true; roomId: string; inviteCode: string | null; signature: string } | Fail;
 
 // Matches from competitions we don't get live scores for (see
@@ -90,6 +109,7 @@ const DB_ERRORS: Record<string, string> = {
 /** Chain and wallet errors are unreadable; money is the worst place for a stack trace. */
 function readable(e: unknown): string {
   if (e instanceof EscrowError) return e.message;
+  if (e instanceof StakeError) return e.message === "stakes are locked" ? DB_ERRORS.stakes_closed : "That room can't take this stake — try another.";
   const raw = e instanceof Error ? e.message : String(e);
   const lower = raw.toLowerCase();
   if (lower.includes("insufficient") || lower.includes("no record of a prior credit")) {
@@ -109,6 +129,8 @@ interface Validated {
   payload: Record<string, unknown>;
   /** Set when the room's stakes are held by the on-chain program. */
   chain: Omit<StakeArgsInput, "side" | "amountCents"> | null;
+  /** Set when the room's stakes are held by RivalyRooms on Elysium (wallet is then the EVM one). */
+  elysium: RoomTerms | null;
 }
 
 async function validate(req: StakeRequest): Promise<Validated | Fail> {
@@ -117,17 +139,22 @@ async function validate(req: StakeRequest): Promise<Validated | Fail> {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "Sign in to continue.", code: "not_signed_in" };
-  if (!escrowConfigured()) return { ok: false, error: "Stakes are paused right now — try again soon." };
 
-  const { data: profile } = await supabase.from("profiles").select("dynamic_wallet_address").eq("id", user.id).maybeSingle();
-  const wallet = profile?.dynamic_wallet_address as string | null | undefined;
-  if (!wallet) return { ok: false, error: "Your wallet is still being set up — try again in a moment.", code: "no_wallet" };
+  const { data: profile } = await supabase.from("profiles").select("dynamic_wallet_address, evm_wallet_address").eq("id", user.id).maybeSingle();
+  // The Solana wallet always exists today; it's only required for Solana rooms (checked below).
+  const solWallet = (profile?.dynamic_wallet_address as string | null | undefined) ?? null;
+  const evmWallet = evmAddress(profile?.evm_wallet_address);
+  const NO_WALLET: Fail = { ok: false, error: "Your wallet is still being set up — try again in a moment.", code: "no_wallet" };
+  const PAUSED: Fail = { ok: false, error: "Stakes are paused right now — try again soon." };
 
   const admin = createAdminClient();
   // Operations controls (/admin): account restrictions, pause switches, the platform stake cap.
   const [{ data: restricted }, { data: flags }, { data: settings }] = await Promise.all([
     admin.rpc("is_restricted", { p_user: user.id }),
-    admin.from("feature_flags").select("key, enabled").in("key", ["stakes_paused", "room_creation_paused", "onchain_escrow", "onchain_escrow_admins"]),
+    admin
+      .from("feature_flags")
+      .select("key, enabled")
+      .in("key", ["stakes_paused", "room_creation_paused", "onchain_escrow", "onchain_escrow_admins", "elysium_escrow", "elysium_escrow_admins"]),
     admin.from("platform_settings").select("max_stake_cents, fees_enabled, rivaly_fee_bps, host_fee_bps").eq("id", true).maybeSingle(),
   ]);
   if (restricted) return { ok: false, error: "Your account can't stake right now. Contact support if you think this is a mistake." };
@@ -136,14 +163,22 @@ async function validate(req: StakeRequest): Promise<Validated | Fail> {
   if (req.kind === "create" && flagOn("room_creation_paused")) return { ok: false, error: "New rooms are paused for a moment — try again soon." };
   const platformMax = (settings?.max_stake_cents as number | null | undefined) ?? null;
   let result: Omit<Validated, "userId" | "wallet">;
-  // A room's custody is chosen once, when it's created: the program for
-  // everyone, or (test mode) only for rooms an admin creates.
-  const programForNewRoom = async () => {
-    if (flagOn("onchain_escrow")) return true;
-    if (!flagOn("onchain_escrow_admins")) return false;
-    const { data: isAdmin } = await admin.from("admins").select("user_id").eq("user_id", user.id).maybeSingle();
-    return Boolean(isAdmin);
+  // A room's custody is chosen once, when it's created: on-chain for
+  // everyone, or (test mode) only for rooms an admin creates. Elysium wins
+  // when both its switches and the Solana program's would apply.
+  let adminCached: boolean | null = null;
+  const isAdmin = async () => {
+    if (adminCached === null) {
+      const { data } = await admin.from("admins").select("user_id").eq("user_id", user.id).maybeSingle();
+      adminCached = Boolean(data);
+    }
+    return adminCached;
   };
+  const elysiumForNewRoom = async () => flagOn("elysium_escrow") || (flagOn("elysium_escrow_admins") && (await isAdmin()));
+  const programForNewRoom = async () => flagOn("onchain_escrow") || (flagOn("onchain_escrow_admins") && (await isAdmin()));
+  const feesOn = Boolean(settings?.fees_enabled);
+  const feeBps = feesOn ? Number(settings?.rivaly_fee_bps ?? 0) : 0;
+  const hostFeeBps = feesOn ? Number(settings?.host_fee_bps ?? 0) : 0;
 
   if (req.kind === "create") {
     const input = req.room;
@@ -199,16 +234,23 @@ async function validate(req: StakeRequest): Promise<Validated | Fail> {
     // On-chain rooms: the id and fee rates are fixed now, because the first
     // stake opens the room's vault on-chain with exactly these.
     let chain: Validated["chain"] = null;
+    let elysium: RoomTerms | null = null;
     let custodyPayload: Record<string, unknown> = {};
-    if (await programForNewRoom()) {
-      const feesOn = Boolean(settings?.fees_enabled);
+    if (await elysiumForNewRoom()) {
+      if (!elysiumReady()) return PAUSED;
+      if (!evmWallet) return NO_WALLET;
+      // Host fees on chain go to the creator's own Elysium wallet.
+      elysium = newRoomTerms(evmWallet, match.kickoffAt, feeBps, hostFeeBps, input.side, stakeCents);
+      custodyPayload = createPayload(elysium);
+    } else if (await programForNewRoom()) {
+      if (!solWallet) return NO_WALLET;
       const lockTs = Math.floor(+new Date(match.kickoffAt) / 1000);
       if (lockTs - Date.now() / 1000 > PROGRAM_MAX_LOCK_AHEAD_SECONDS) return { ok: false, error: "That match is too far ahead to open a room on yet." };
       chain = {
         roomId: randomUUID(),
-        host: wallet,
-        feeBps: feesOn ? Number(settings?.rivaly_fee_bps ?? 0) : 0,
-        hostFeeBps: feesOn ? Number(settings?.host_fee_bps ?? 0) : 0,
+        host: solWallet,
+        feeBps,
+        hostFeeBps,
         lockTs,
         expiryTs: lockTs + ROOM_EXPIRY_SECONDS,
       };
@@ -219,6 +261,7 @@ async function validate(req: StakeRequest): Promise<Validated | Fail> {
       side: input.side,
       roomId: null,
       chain,
+      elysium,
       payload: {
         ...custodyPayload,
         p_match_id: input.matchId,
@@ -242,7 +285,7 @@ async function validate(req: StakeRequest): Promise<Validated | Fail> {
     // what got the user this far (room_by_invite_code).
     const { data: room } = await admin
       .from("rooms")
-      .select("status, match_id, min_stake_cents, max_stake_cents, custody, fee_bps, host_fee_bps")
+      .select("id, status, match_id, min_stake_cents, max_stake_cents, custody, fee_bps, host_fee_bps, chain_host, chain_lock_at, chain_expires_at")
       .eq("id", roomId)
       .maybeSingle();
     if (!room) return { ok: false, error: DB_ERRORS.room_not_found };
@@ -259,28 +302,41 @@ async function validate(req: StakeRequest): Promise<Validated | Fail> {
     const { data: existing } = await admin.from("entries").select("id").eq("room_id", roomId).eq("user_id", user.id).maybeSingle();
     if (existing) return { ok: false, error: DB_ERRORS.already_joined };
     let chain: Validated["chain"] = null;
-    if (room.custody === "program") {
+    let elysium: RoomTerms | null = null;
+    if (room.custody === "elysium") {
+      if (!elysiumReady()) return PAUSED;
+      if (!evmWallet) return NO_WALLET;
+      // The terms the room's first stake signed; the contract refuses any other.
+      elysium = joinTerms(room, side, amountCents);
+      if (!elysium) return { ok: false, error: DB_ERRORS.room_closed };
+    } else if (room.custody === "program") {
+      if (!solWallet) return NO_WALLET;
       // The room's vault must already be open on-chain and taking stakes.
       const onChain = await readChainRoom(roomId).catch(() => null);
       if (!onChain || onChain.outcome !== "open") return { ok: false, error: DB_ERRORS.room_closed };
       chain = {
         roomId,
-        host: wallet, // only used when a room is first opened; this one already is
+        host: solWallet, // only used when a room is first opened; this one already is
         feeBps: onChain.feeBps,
         hostFeeBps: onChain.hostFeeBps,
         lockTs: onChain.lockTs,
         expiryTs: onChain.expiryTs,
       };
     }
-    result = { amountCents, side, roomId, chain, payload: { p_room: roomId, custody: room.custody } };
+    result = { amountCents, side, roomId, chain, elysium, payload: { p_room: roomId, custody: room.custody } };
   }
 
   if (platformMax !== null && result.amountCents > platformMax) {
     return { ok: false, error: `Stakes are capped at $${(platformMax / 100).toFixed(2)} right now.` };
   }
 
+  // Elysium rooms stake from the user's EVM wallet; everything else from Solana.
+  const wallet = result.elysium ? evmWallet : solWallet;
+  if (!wallet) return NO_WALLET;
+  if (!result.elysium && !escrowConfigured()) return PAUSED;
+
   try {
-    const cents = await walletUsdcCents(wallet);
+    const cents = result.elysium ? await walletCents(evmWallet!) : await walletUsdcCents(wallet);
     if (cents < result.amountCents) {
       return {
         ok: false,
@@ -301,6 +357,31 @@ export async function prepareStake(req: StakeRequest): Promise<PrepareResult> {
   if ("ok" in v) return v;
 
   const intentId = randomUUID();
+
+  if (v.elysium) {
+    let draft;
+    try {
+      draft = await prepareElysium(v.wallet as `0x${string}`, v.elysium);
+    } catch (e) {
+      return { ok: false, error: readable(e) };
+    }
+    const { error } = await createAdminClient().from("stake_intents").insert({
+      id: intentId,
+      user_id: v.userId,
+      kind: req.kind,
+      room_id: v.roomId,
+      payload: v.payload,
+      side: v.side,
+      amount_cents: v.amountCents,
+      wallet_address: v.wallet,
+      // The exact terms the user signs, read back at submit; the deadline is the signature's.
+      message_base64: draft.messageBase64,
+      last_valid_block_height: draft.deadline,
+    });
+    if (error) return { ok: false, error: "Couldn't start the stake — try again." };
+    return { ok: true, intentId, chain: "elysium", draft: draft.draftJson };
+  }
+
   let prepared;
   try {
     prepared = v.chain
@@ -369,6 +450,10 @@ export async function submitStake(intentId: string, signedTransactionBase64: str
     .select("*")
     .maybeSingle();
   if (!intent) return { ok: false, error: "That stake expired — tap again to retry." };
+  if (elysiumRoomOf(intent)) {
+    await admin.from("stake_intents").update({ status: "failed", error: "wrong submit path" }).eq("id", intentId);
+    return { ok: false, error: "Couldn't send the stake — try again." };
+  }
 
   let signature: string;
   try {
@@ -425,4 +510,56 @@ export async function submitStake(intentId: string, signedTransactionBase64: str
   const roomId = created?.room_id ?? (payload.p_room as string);
   await admin.from("stake_intents").update({ status: "completed", room_id: roomId }).eq("id", intentId);
   return { ok: true, roomId, inviteCode: created?.invite_code ?? null, signature };
+}
+
+// 65 bytes for a normal wallet; longer for a smart wallet (ERC-1271), which the chain checks.
+const HEX_SIG = /^0x(?:[0-9a-fA-F]{2}){65,4096}$/;
+
+/**
+ * Step 2 for Elysium rooms: the user's signatures (the stake, plus the
+ * one-time USDC permit on a first stake). The relayer sends them; the room /
+ * entry is written only once the contract holds the stake.
+ */
+export async function submitElysiumStake(
+  intentId: string,
+  signatures: { stake: string; usdcPermit?: string | null },
+): Promise<SubmitResult> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "Sign in to continue.", code: "not_signed_in" };
+  if (!HEX_SIG.test(signatures?.stake ?? "") || (signatures.usdcPermit != null && !HEX_SIG.test(signatures.usdcPermit))) {
+    return { ok: false, error: "Your wallet's signature didn't match — try again." };
+  }
+  if (!elysiumReady()) return { ok: false, error: "Stakes are paused right now — try again soon." };
+  const admin = createAdminClient();
+
+  // Claim the intent exactly once — a double tap can't send twice.
+  const { data: intent } = await admin
+    .from("stake_intents")
+    .update({ status: "submitted" })
+    .eq("id", intentId)
+    .eq("user_id", user.id)
+    .eq("status", "prepared")
+    .gt("expires_at", new Date().toISOString())
+    .select("*")
+    .maybeSingle();
+  if (!intent) return { ok: false, error: "That stake expired — tap again to retry." };
+  if (!elysiumRoomOf(intent)) {
+    await admin.from("stake_intents").update({ status: "failed", error: "wrong submit path" }).eq("id", intentId);
+    return { ok: false, error: "Couldn't send the stake — try again." };
+  }
+
+  try {
+    const res = await submitElysium(admin, user.id, intent, {
+      stake: signatures.stake as Hex,
+      usdcPermit: (signatures.usdcPermit ?? null) as Hex | null,
+    });
+    if (!res.ok) return { ok: false, error: res.error };
+    return { ok: true, roomId: res.roomId, inviteCode: res.inviteCode, signature: res.txHash };
+  } catch {
+    // Left 'submitted': the recovery pass finishes it from the queue.
+    return { ok: false, error: "Your stake is still confirming — it'll show up in a moment." };
+  }
 }
