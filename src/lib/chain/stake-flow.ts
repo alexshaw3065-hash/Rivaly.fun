@@ -54,7 +54,11 @@ export function queueDeps(admin: Admin): QueueDeps {
   return {
     store: new SupabaseQueueStore(admin),
     reader: chainReader(),
-    signers: { relayer: signerFor("relayer") as unknown as Signer },
+    signers: {
+      relayer: signerFor("relayer") as unknown as Signer,
+      // Results are posted only by the resolver key; settlement needs it, stakes don't.
+      ...(roleConfigured("resolver") ? { resolver: signerFor("resolver") as unknown as Signer } : {}),
+    },
     chainId: cfg().chain.id,
   };
 }

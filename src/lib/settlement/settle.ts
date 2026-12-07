@@ -17,6 +17,7 @@ import type { MarketSideDefinition, MatchStatus } from "@/lib/types";
 import { decideSettlement, eventFact, resolveMarket, type MatchEventFact, type MatchFacts, type Pending } from "./resolve";
 import { planSettlement } from "./payouts";
 import { payProgramRoom } from "./settle-program";
+import { payElysiumRoom } from "./settle-elysium";
 import { programRoomOf, refundProgramStake } from "@/lib/escrow/program-recovery";
 import { readChainRoom } from "@/lib/escrow/program";
 import { elysiumRoomOf, recoverElysiumStakes } from "@/lib/chain/stake-flow";
@@ -38,8 +39,8 @@ interface RoomRow {
   fee_bps: number;
   host_fee_bps: number;
   fee_plan: FeePlan | null;
-  /** Who holds the stakes: the escrow wallet, or the on-chain program (settle-program.ts). */
-  custody: "wallet" | "program";
+  /** Who holds the stakes: the escrow wallet, the Solana program (settle-program.ts) or RivalyRooms on Elysium (settle-elysium.ts). */
+  custody: "wallet" | "program" | "elysium";
 }
 
 const SETTLEMENT_ACTIONS = ["halftime_finalised", "penalty", "var", "var_end", "instant_replay", "instant_replay_end", "action_discarded", "action_amend", "goal"];
@@ -300,6 +301,7 @@ export async function settleRoom(roomId: string, now = Date.now()): Promise<Room
   const { outcome, state } = await decide(admin, room, now);
   if (!outcome) return { roomId, state };
   if (room.custody === "program") return { roomId, state: await payProgramRoom(admin, room, outcome, now) };
+  if (room.custody === "elysium") return { roomId, state: await payElysiumRoom(admin, room, outcome, now) };
   return { roomId, state: await pay(admin, room, outcome) };
 }
 

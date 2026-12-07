@@ -1,0 +1,105 @@
+// Server-only. Paying a room whose stakes are held by RivalyRooms on Elysium
+// (custody 'elysium'). Who won is decided exactly as for every room
+// (settle.ts → decide); the chain does the paying (chain/rooms.ts) and is the
+// record of who's been paid, so a re-run or a racing run never pays twice.
+// The database mirrors it: entries get is_winner / payout_cents / the payout
+// transaction, and the room is marked settled or refunded once everyone the
+// contract owes has been paid.
+//
+// Host and Rivaly fees stay in the contract (the host claims theirs from it,
+// Rivaly's is collected to the treasury). They're NOT written to room_fees:
+// that ledger is paid from the Solana escrow, which never held this money.
+
+import type { Address } from "viem";
+import { getAddress } from "viem";
+import type { createAdminClient } from "@/lib/supabase/admin";
+import { chainConfig } from "@/lib/chain/config";
+import { payRoomOnChain } from "@/lib/chain/rooms";
+import { roleConfigured } from "@/lib/chain/server";
+import { elysiumReady, queueDeps } from "@/lib/chain/stake-flow";
+import { planSettlement } from "./payouts";
+
+type Admin = ReturnType<typeof createAdminClient>;
+type State = "paying" | "settled" | "refunded";
+
+interface ElysiumRoom {
+  id: string;
+}
+
+interface EntryRow {
+  id: string;
+  side: "yes" | "no";
+  amount_cents: number;
+  payout_cents: number | null;
+  profile: { evm_wallet_address: string | null } | null;
+}
+
+export async function payElysiumRoom(admin: Admin, room: ElysiumRoom, decided: "yes" | "no" | "void", now = Date.now()): Promise<State> {
+  const cfg = chainConfig();
+  if (!cfg || !elysiumReady() || !roleConfigured("resolver")) {
+    console.error(`[settlement] elysium room ${room.id}: Elysium isn't configured (chain settings, relayer and resolver keys)`);
+    return "paying";
+  }
+
+  const res = await payRoomOnChain(queueDeps(admin), cfg, room.id, decided, Math.floor(now / 1000));
+  if (res.state === "no_room") {
+    // Every Elysium entry is written only after its stake is on chain, so this shouldn't happen.
+    console.error(`[settlement] elysium room ${room.id}: no room on chain`);
+    return "paying";
+  }
+
+  // The chain's outcome is the one that's paid (void at expiry, or the owner's
+  // correction); the database follows it.
+  if (res.outcome && res.outcome !== decided) {
+    await admin.from("rooms").update({ resolved_outcome: res.outcome }).eq("id", room.id);
+  }
+  if (res.state === "waiting") return "paying";
+
+  const { data } = await admin
+    .from("entries")
+    .select("id, side, amount_cents, payout_cents, profile:profiles(evm_wallet_address)")
+    .eq("room_id", room.id)
+    .not("stake_tx_signature", "is", null)
+    .order("created_at", { ascending: true });
+  const entries = (data ?? []) as unknown as EntryRow[];
+  const rates = { rivalyBps: res.room.rivalyBps, hostBps: res.room.hostBps };
+  const plan = planSettlement(
+    entries.map((e) => ({ id: e.id, side: e.side, amountCents: e.amount_cents })),
+    res.outcome,
+    rates,
+  );
+  if (plan.rivalyCents !== res.room.rivalyFeeCents || plan.hostCents !== res.room.hostFeeCents) {
+    // The chain held a stake the database didn't (an orphan): the chain's numbers were paid.
+    console.error(
+      `[settlement] elysium room ${room.id}: fees on chain ${res.room.rivalyFeeCents}+${res.room.hostFeeCents}c, database plan ${plan.rivalyCents}+${plan.hostCents}c`,
+    );
+  }
+  await admin.from("rooms").update({ fee_plan: rates }).eq("id", room.id).is("fee_plan", null);
+
+  const walletOf = (e: EntryRow): Address | null => {
+    try {
+      return e.profile?.evm_wallet_address ? getAddress(e.profile.evm_wallet_address) : null;
+    } catch {
+      return null;
+    }
+  };
+  for (const p of plan.payouts) {
+    const entry = entries.find((e) => e.id === p.entryId)!;
+    const w = walletOf(entry);
+    const onChain = w ? res.paid.get(w) : undefined;
+    if (onChain) {
+      // Paid in this run: the chain's amount and transaction.
+      await admin
+        .from("entries")
+        .update({ is_winner: p.isWinner, payout_cents: onChain.cents, payout_tx_signature: onChain.tx })
+        .eq("id", p.entryId);
+    } else if (entry.payout_cents === null) {
+      // Owed nothing (a loser), or paid in an earlier run that didn't get this far.
+      await admin.from("entries").update({ is_winner: p.isWinner, payout_cents: p.cents }).eq("id", p.entryId);
+    }
+  }
+
+  const final: State = res.outcome === "void" || plan.payouts.every((p) => p.isWinner === null) ? "refunded" : "settled";
+  await admin.from("rooms").update({ status: final, settled_at: new Date(now).toISOString() }).eq("id", room.id).in("status", ["open", "live"]);
+  return final;
+}
