@@ -345,9 +345,7 @@ export function DynamicRuntime() {
       {bridging && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
           <div className="flex flex-col items-center gap-4 rounded-card bg-surface-elevated px-10 py-8 shadow-pop">
-            <div style={{ animation: "live-pulse 1.6s ease-in-out infinite" }}>
-              <RivalyWordmark />
-            </div>
+            <RivalyWordmark height={28} />
             <p key={phraseIndex} className="stagger-in font-display text-body text-secondary" role="status">
               {BRIDGING_PHRASES[phraseIndex]}
             </p>

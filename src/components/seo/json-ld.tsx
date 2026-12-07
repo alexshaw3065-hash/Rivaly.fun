@@ -20,7 +20,7 @@ export const SITE_GRAPH = {
       name: SITE_NAME,
       alternateName: "Rivaly.fun",
       url: SITE_URL,
-      logo: siteUrl("/icon.png"),
+      logo: siteUrl("/icon-512.png"),
       description: SITE_DESCRIPTION,
       sameAs: SOCIALS.map((s) => s.href),
       email: COMPANY.email,

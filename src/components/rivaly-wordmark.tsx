@@ -1,62 +1,80 @@
-// Renders the icon mark and the "RIVALY" text as two independently-sized
-// crops of the exact same uploaded rivaly-logo.png — never a redraw, just
-// two CSS background-position/size views into the one file. Needed
-// because the source PNG bakes both into a single flat image at a fixed
-// relative scale, and the icon needed to read bigger than the wordmark
-// without touching the wordmark's own size (Polymarket's mark-vs-text
-// balance was the reference point, not its actual logo).
-//
-// Bounding boxes below were measured directly off the PNG's alpha
-// channel (790x316 native canvas): icon spans x[138,248] y[117,199],
-// the "RIVALY" glyphs span x[290,657] y[144,190].
-const NATIVE_W = 790;
-const NATIVE_H = 316;
-const ICON_BOX = { x: 138, y: 117, w: 110, h: 82 };
-const TEXT_BOX = { x: 290, y: 144, w: 367, h: 46 };
+// The Rivaly logo, drawn from the brand geometry in lib/brand.ts: crisp at
+// every size, and the lettering and centre spot follow the text colour, so
+// light and dark mode need nothing special. The two halves keep the brand
+// blue and green in both themes.
 
-// The wordmark's on-screen size is pinned to what already shipped (a
-// 65px-tall full logo implies this scale) — "the text is okay," per the
-// team, so it must not shift when the icon grows.
-const TEXT_SCALE = 65 / NATIVE_H;
-// The icon gets real visual weight instead of riding along at the text's
-// tiny relative scale — sized down across several passes to land natural.
-const ICON_DISPLAY_HEIGHT = 22;
-const ICON_SCALE = ICON_DISPLAY_HEIGHT / ICON_BOX.h;
+import {
+  BRAND_BLUE,
+  BRAND_GREEN,
+  LOCKUP_VIEWBOX,
+  LOCKUP_WORD_BOX,
+  MARK_PATHS,
+  MARK_VIEWBOX,
+  WORD_BOWL,
+  WORD_DOT,
+  WORD_STROKES,
+  WORD_STROKE_WIDTH,
+  WORD_VIEWBOX,
+  cutFor,
+  type MarkCut,
+} from "@/lib/brand";
 
-function cropStyle(box: { x: number; y: number; w: number; h: number }, scale: number): React.CSSProperties {
-  return {
-    width: box.w * scale,
-    height: box.h * scale,
-    backgroundImage: "url(/rivaly-logo.png)",
-    backgroundSize: `${NATIVE_W * scale}px ${NATIVE_H * scale}px`,
-    backgroundPosition: `-${box.x * scale}px -${box.y * scale}px`,
-    backgroundRepeat: "no-repeat",
-  };
+function MarkShapes({ cut, mono }: { cut: MarkCut; mono: boolean }) {
+  const m = MARK_PATHS[cut];
+  return (
+    <>
+      <path fill={mono ? "currentColor" : BRAND_BLUE} d={m.left} />
+      <path fill={mono ? "currentColor" : BRAND_GREEN} d={m.right} />
+      <circle fill="currentColor" cx="60" cy="60" r={m.spot} />
+    </>
+  );
 }
 
-export function RivalyWordmark() {
+/** Mark and lettering. `height` is the logo's full height in px. */
+export function RivalyWordmark({ height = 24 }: { height?: number }) {
+  const L = LOCKUP_VIEWBOX;
+  const b = LOCKUP_WORD_BOX;
+  const v = WORD_VIEWBOX;
   return (
-    <span className="brand-logo flex shrink-0 items-center gap-3">
-      <span aria-hidden style={cropStyle(ICON_BOX, ICON_SCALE)} />
-      <span className="sr-only">Rivaly</span>
-      <span aria-hidden style={cropStyle(TEXT_BOX, TEXT_SCALE)} />
-    </span>
+    <svg
+      role="img"
+      aria-label="Rivaly"
+      viewBox={`${L.x} ${L.y} ${L.w} ${L.h}`}
+      height={height}
+      width={(height * L.w) / L.h}
+      className="block shrink-0 text-foreground"
+    >
+      {/* The mark is as tall as the lockup, so small app sizes get the
+          small cut. */}
+      <MarkShapes cut={cutFor(height)} mono={false} />
+      <svg x={b.x} y={b.y} width={b.w} height={b.h} viewBox={`${v.x} ${v.y} ${v.w} ${v.h}`}>
+        <g fill="none" stroke="currentColor" strokeWidth={WORD_STROKE_WIDTH} strokeLinecap="round" strokeLinejoin="round">
+          {WORD_STROKES.map((d) => (
+            <path key={d} d={d} />
+          ))}
+          <circle cx={WORD_BOWL.cx} cy={WORD_BOWL.cy} r={WORD_BOWL.r} />
+        </g>
+        <circle cx={WORD_DOT.cx} cy={WORD_DOT.cy} r={WORD_DOT.r} fill="currentColor" />
+      </svg>
+    </svg>
   );
 }
 
 /**
- * The mark alone, from the same PNG. `muted` greys it out (to sit with the
- * inactive line icons in the tab bar); unmuted it's in brand colour. A
- * one-colour mask would merge its white chevron into the halves, so this
- * keeps the real artwork and only drains its colour.
+ * The mark alone. In brand colour by default; `muted` draws it in one colour
+ * (the surrounding text colour) to sit with inactive line icons in the tab
+ * bar and sidebar.
  */
 export function RivalyMark({ height = 18, muted = false }: { height?: number; muted?: boolean }) {
-  const crop = cropStyle(ICON_BOX, height / ICON_BOX.h);
   return (
-    <span
+    <svg
       aria-hidden
-      className="inline-block shrink-0"
-      style={{ ...crop, filter: muted ? "grayscale(1)" : "none", opacity: muted ? 0.62 : 1, transition: "filter 150ms ease, opacity 150ms ease" }}
-    />
+      viewBox={MARK_VIEWBOX}
+      height={height}
+      width={(height * 94) / 108}
+      className={`block shrink-0 transition-colors duration-150 ${muted ? "" : "text-foreground"}`}
+    >
+      <MarkShapes cut={cutFor(height)} mono={muted} />
+    </svg>
   );
 }

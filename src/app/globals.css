@@ -155,14 +155,6 @@
   --shadow-fab-value: 0 6px 16px -4px color-mix(in srgb, var(--rival-blue) 35%, transparent);
 }
 
-/* The wordmark in rivaly-logo.png is near-white — correct as-is on the
-   dark-first background it was designed for. Light mode inverts luminance
-   (white text -> dark) while restoring hue on the icon's blue/green so the
-   brand colors don't flip to their complements. */
-:root.light .brand-logo {
-  filter: invert(1) hue-rotate(180deg);
-}
-
 @theme inline {
   --color-background: var(--background);
   --color-surface: var(--surface);
@@ -405,11 +397,6 @@ summary {
   textarea {
     font-size: max(16px, 1rem);
   }
-}
-
-@keyframes live-pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.35; }
 }
 
 @keyframes fade-in-up {

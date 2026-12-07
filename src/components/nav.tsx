@@ -106,7 +106,7 @@ export function Nav({ children }: { children: ReactNode }) {
       case "search":
         return <span className="[&>svg]:h-[22px] [&>svg]:w-[22px]"><SearchIcon /></span>;
       case "rooms":
-        return <RivalyMark height={17} muted={!active} />;
+        return <RivalyMark height={20} muted={!active} />;
       case "arena":
         return <ColosseumIcon size={23} />;
       case "me":
@@ -133,7 +133,7 @@ export function Nav({ children }: { children: ReactNode }) {
       >
         <div className="flex items-center gap-3 py-3 pl-6 pr-4">
           <Link href="/" className="shrink-0">
-            <RivalyWordmark />
+            <RivalyWordmark height={24} />
           </Link>
           <div className="ml-auto flex shrink-0 items-center gap-2">
             <TopBarIcons walletBordered />

@@ -11,6 +11,7 @@ import { stadiumSvg } from "@/lib/stadium-art";
 import { teamFills } from "@/lib/team-fills";
 import { abbreviateClaim, competitionShort } from "@/lib/team-identity";
 import { cardFonts } from "@/lib/og-fonts";
+import { LOCKUP_VIEWBOX, lockupSvg, svgDataUri } from "@/lib/brand";
 import { siteUrl } from "@/lib/site";
 import type { EntrySide } from "@/lib/types";
 
@@ -38,6 +39,8 @@ const BG = "#0a0b0d";
 const PANEL = "rgba(255,255,255,0.04)";
 const LINE = "rgba(255,255,255,0.09)";
 const INK = "#f5f5f5";
+const WORDMARK_H = 54;
+const WORDMARK_W = Math.round((WORDMARK_H * LOCKUP_VIEWBOX.w) / LOCKUP_VIEWBOX.h);
 const MUTED = "#9a9aa0";
 const FAINT = "#6b6b72";
 const SIDE: Record<EntrySide, { ink: string; fill: string }> = {
@@ -103,7 +106,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ roomId: 
   const name = profile.displayName || profile.username;
   const avatar = profile.avatarUrl?.includes("/upload/") ? profile.avatarUrl.replace("/upload/", "/upload/w_176,h_176,c_fill,g_face,f_png/") : null;
   const art = `data:image/svg+xml;base64,${b64(stadiumSvg(match.homeTeam, match.awayTeam, pos.side, ART_UNITS))}`;
-  const wordmark = new URL("/rivaly-wordmark.png", req.url).toString();
+  const wordmark = svgDataUri(lockupSvg({ word: INK, spot: INK }));
 
   return new ImageResponse(
     (
@@ -116,7 +119,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ roomId: 
         {/* Top line, over the roof */}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "44px 64px 0" }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={wordmark} width={264} height={46} alt="Rivaly" />
+          <img src={wordmark} width={WORDMARK_W} height={WORDMARK_H} alt="Rivaly" />
           <div style={{ display: "flex", alignItems: "center", padding: "10px 22px", borderRadius: 99, background: "rgba(0,0,0,0.55)", border: `1px solid ${LINE}`, fontSize: 24, letterSpacing: 2, color: INK, fontWeight: 800 }}>
             {match.status === "live" && <div style={{ display: "flex", width: 12, height: 12, borderRadius: 99, background: MONEY, marginRight: 12 }} />}
             {competitionShort(match.competition)} · {status}

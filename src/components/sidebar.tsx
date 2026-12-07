@@ -53,12 +53,11 @@ export function Sidebar() {
       className="sidebar-shell fixed inset-y-0 left-0 z-20 hidden flex-col border-r border-line bg-background md:flex"
       aria-label="Primary"
     >
-      {/* The same cropped wordmark as the phone header (rivaly-wordmark.tsx):
-          the logo PNG has wide empty margins, so drawing the whole file at
-          h-8 left the actual artwork tiny. Collapsed, the mark alone. */}
-      <Link href="/" aria-label="Rivaly home" className="flex h-16 shrink-0 items-center px-5">
-        <span className="sb-mini"><RivalyMark height={20} /></span>
-        <span className="sb-full"><RivalyWordmark /></span>
+      {/* The logo's mark sits on the same centre line as the nav icons
+          below it (px-6). Collapsed, the mark alone. */}
+      <Link href="/" aria-label="Rivaly home" className="flex h-16 shrink-0 items-center px-6">
+        <span className="sb-mini"><RivalyMark height={24} /></span>
+        <span className="sb-full"><RivalyWordmark height={24} /></span>
       </Link>
 
       <nav className="flex flex-1 flex-col gap-1 px-3">
@@ -74,7 +73,7 @@ export function Sidebar() {
               <span className="shrink-0">
                 {mark ? (
                   <span className="flex h-[19px] w-[19px] items-center justify-center">
-                    <RivalyMark height={14} muted={!active} />
+                    <RivalyMark height={16} muted={!active} />
                   </span>
                 ) : Icon ? (
                   <Icon />

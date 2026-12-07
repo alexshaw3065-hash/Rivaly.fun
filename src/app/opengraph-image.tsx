@@ -1,6 +1,5 @@
 import { ImageResponse } from "next/og";
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { LOCKUP_VIEWBOX, lockupSvg, svgDataUri } from "@/lib/brand";
 import { cardFonts } from "@/lib/og-fonts";
 
 // What rivaly.fun unfurls as anywhere a page doesn't draw its own card
@@ -17,25 +16,17 @@ const MUTED = "#a3a3a3";
 const YES = "#3d6bff";
 const NO = "#ef4444";
 
-// The logo PNG is a 790×316 canvas; the artwork sits at x 138–658, y 117–200.
-const LOGO_SCALE = 0.62;
+const LOGO_H = 56;
+const LOGO_W = Math.round((LOGO_H * LOCKUP_VIEWBOX.w) / LOCKUP_VIEWBOX.h);
 
 export default async function Image() {
-  const logo = `data:image/png;base64,${(await readFile(join(process.cwd(), "public/rivaly-logo.png"))).toString("base64")}`;
+  const logo = svgDataUri(lockupSvg({ word: INK, spot: INK }));
 
   return new ImageResponse(
     (
       <div style={{ width: 1200, height: 630, display: "flex", flexDirection: "column", background: BG, color: INK, fontFamily: "Geist, sans-serif", padding: "72px 80px" }}>
-        <div style={{ display: "flex", width: 520 * LOGO_SCALE, height: 83 * LOGO_SCALE, overflow: "hidden", position: "relative" }}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={logo}
-            alt=""
-            width={790 * LOGO_SCALE}
-            height={316 * LOGO_SCALE}
-            style={{ position: "absolute", left: -138 * LOGO_SCALE, top: -117 * LOGO_SCALE }}
-          />
-        </div>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={logo} alt="" width={LOGO_W} height={LOGO_H} />
 
         <div style={{ display: "flex", flexDirection: "column", marginTop: 88 }}>
           <div style={{ display: "flex", fontSize: 84, fontWeight: 800, letterSpacing: -3, lineHeight: 1.02 }}>Your prediction</div>
