@@ -6,9 +6,10 @@
 // transaction, and the room is marked settled or refunded once everyone the
 // contract owes has been paid.
 //
-// Host and Rivaly fees stay in the contract (the host claims theirs from it,
-// Rivaly's is collected to the treasury). They're NOT written to room_fees:
-// that ledger is paid from the Solana escrow, which never held this money.
+// Host and Rivaly fees stay in the contract: the host claims theirs from it,
+// Rivaly's is collected to the treasury (chain/fees.ts). They go in the same
+// ledger as every fee (room_fees), labelled chain 'elysium', so they show in
+// the host's balance and Admin, and only an Elysium claim can pay them.
 
 import type { Address } from "viem";
 import { getAddress } from "viem";
@@ -24,6 +25,7 @@ type State = "paying" | "settled" | "refunded";
 
 interface ElysiumRoom {
   id: string;
+  creator_id: string;
 }
 
 interface EntryRow {
@@ -96,6 +98,19 @@ export async function payElysiumRoom(admin: Admin, room: ElysiumRoom, decided: "
     } else if (entry.payout_cents === null) {
       // Owed nothing (a loser), or paid in an earlier run that didn't get this far.
       await admin.from("entries").update({ is_winner: p.isWinner, payout_cents: p.cents }).eq("id", p.entryId);
+    }
+  }
+
+  // The fees the contract froze, once (the room is settled on chain, so they're in it).
+  const feeRows = [
+    ...(res.room.rivalyFeeCents > 0 ? [{ room_id: room.id, kind: "rivaly", recipient_id: null, cents: res.room.rivalyFeeCents, chain: "elysium" }] : []),
+    ...(res.room.hostFeeCents > 0 ? [{ room_id: room.id, kind: "host", recipient_id: room.creator_id, cents: res.room.hostFeeCents, chain: "elysium" }] : []),
+  ];
+  if (feeRows.length > 0) {
+    const { error } = await admin.from("room_fees").upsert(feeRows, { onConflict: "room_id,kind", ignoreDuplicates: true });
+    if (error) {
+      console.error(`[settlement] elysium room ${room.id}: fee rows: ${error.message}`);
+      return "paying";
     }
   }
 

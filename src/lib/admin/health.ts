@@ -1,6 +1,14 @@
 import { db } from "./data";
 import { currentBlockHeight, escrowAddress, escrowConfigured, escrowSigner, escrowUsdcCents } from "@/lib/escrow/escrow";
 import { readChainRoom } from "@/lib/escrow/program";
+import { chainConfig } from "@/lib/chain/config";
+import { chainReader, roleAddress, roleConfigured, type Role } from "@/lib/chain/server";
+import { contractBooks } from "@/lib/chain/fees";
+import { readRoom } from "@/lib/chain/rooms";
+
+/** Below this a key can't keep sending (a stake costs ~0.00003 HYPE at 0.1 gwei). */
+const ELYSIUM_MIN_GAS = 0.005;
+const ELYSIUM_OFF = "not set up on this deployment yet";
 
 /** Below this the escrow can't keep paying fees and room rent (program rooms front ~0.006 SOL each). */
 const ESCROW_MIN_SOL = 0.5;
@@ -64,7 +72,8 @@ export async function escrowPosition(): Promise<{ balance: number; stakes: numbe
   const [{ data: owed }, { data: feeRows }, balance] = await Promise.all([
     // Program rooms' stakes sit in their own vaults, not here (see programVaults).
     admin.from("entries").select("amount_cents, room:rooms!inner(status, custody)").in("room.status", ["open", "live"]).eq("room.custody", "wallet").not("stake_tx_signature", "is", null),
-    admin.from("room_fees").select("cents, claim:fee_claims(status)"),
+    // Only Solana fees sit in the escrow wallet; Elysium fees are in the contract.
+    admin.from("room_fees").select("cents, claim:fee_claims(status)").eq("chain", "solana"),
     escrowUsdcCents(),
   ]);
   const stakes = ((owed ?? []) as { amount_cents: number }[]).reduce((s, e) => s + Number(e.amount_cents), 0);
@@ -92,6 +101,29 @@ export async function programVaults(): Promise<{ rooms: number; mismatched: stri
     const chain = await readChainRoom(r.id).catch(() => null);
     // Resolved on-chain but not yet closed is fine (settlement is mid-way).
     if (!chain || (chain.outcome === "open" && (chain.yesCents !== yes || chain.noCents !== no))) mismatched.push(r.id);
+  }
+  return { rooms: rows.length, mismatched };
+}
+
+/** Open Elysium rooms: does the contract hold what the database says was staked? */
+export async function elysiumRooms(): Promise<{ rooms: number; mismatched: string[] }> {
+  const cfg = chainConfig();
+  if (!cfg) return { rooms: 0, mismatched: [] };
+  const { data } = await db()
+    .from("rooms")
+    .select("id, entries(amount_cents, side, stake_tx_signature)")
+    .eq("custody", "elysium")
+    .in("status", ["open", "live"])
+    .limit(50);
+  const rows = (data ?? []) as { id: string; entries: { amount_cents: number; side: string; stake_tx_signature: string | null }[] }[];
+  const mismatched: string[] = [];
+  for (const r of rows) {
+    const staked = r.entries.filter((e) => e.stake_tx_signature);
+    const yes = staked.filter((e) => e.side === "yes").reduce((s, e) => s + Number(e.amount_cents), 0);
+    const no = staked.filter((e) => e.side === "no").reduce((s, e) => s + Number(e.amount_cents), 0);
+    const chain = await readRoom(chainReader(), cfg, r.id).catch(() => null);
+    // Resolved on chain but not yet settled in the database is fine (settlement is mid-way).
+    if (!chain || !chain.exists || (chain.outcome === null && (chain.yesCents !== yes || chain.noCents !== no))) mismatched.push(r.id);
   }
   return { rooms: rows.length, mismatched };
 }
@@ -125,6 +157,43 @@ export async function runChecks(): Promise<{ checks: Check[]; worker: WorkerHeal
       const v = await programVaults();
       if (v.mismatched.length) throw new Error(`${v.mismatched.length} of ${v.rooms} open program rooms don't match the database: ${v.mismatched.slice(0, 3).join(", ")}`);
       return v.rooms ? `${v.rooms} open program room${v.rooms === 1 ? "" : "s"}, every vault matches` : "no open program rooms";
+    }),
+    timed("Elysium contract (RivalyRooms)", async () => {
+      if (!chainConfig()) return ELYSIUM_OFF;
+      const b = await contractBooks();
+      const detail = `holds $${(b.heldCents / 100).toFixed(2)}; owes $${(b.owedCents / 100).toFixed(2)} (Rivaly's uncollected fees $${(b.treasuryAccruedCents / 100).toFixed(2)})`;
+      if (!b.solvent) throw new Error(`SHORT — ${detail}`);
+      return detail;
+    }),
+    timed("Elysium gas (HYPE)", async () => {
+      if (!chainConfig()) return ELYSIUM_OFF;
+      const roles = (["relayer", "resolver", "welcome"] as Role[]).filter((r) => roleConfigured(r));
+      if (!roles.length) return "no Elysium keys on this deployment yet";
+      const balances = await Promise.all(
+        roles.map(async (r) => ({ r, hype: Number(await chainReader().getBalance({ address: roleAddress(r) })) / 1e18 })),
+      );
+      const detail = balances.map((b) => `${b.r} ${b.hype.toFixed(4)}`).join(" · ");
+      const low = balances.filter((b) => b.hype < ELYSIUM_MIN_GAS).map((b) => b.r);
+      if (low.length) throw new Error(`LOW (${low.join(", ")}) — top up with HYPE on Elysium · ${detail}`);
+      return detail;
+    }),
+    timed("Elysium transaction queue", async () => {
+      const since = new Date(Date.now() - 10 * 60_000).toISOString();
+      const day = new Date(Date.now() - 24 * 3_600_000).toISOString();
+      const [{ count: open }, { data: stuck }, { count: reverted }] = await Promise.all([
+        db().from("chain_txs").select("id", { count: "exact", head: true }).in("status", ["queued", "sent"]),
+        db().from("chain_txs").select("idempotency_key, status").in("status", ["queued", "sent"]).lt("created_at", since).limit(5),
+        db().from("chain_txs").select("id", { count: "exact", head: true }).eq("status", "reverted").gt("created_at", day),
+      ]);
+      const detail = `${open ?? 0} in flight · ${reverted ?? 0} reverted in 24h`;
+      if (stuck?.length) throw new Error(`${stuck.length}+ waiting over 10 min (${stuck.map((s) => `${s.idempotency_key} ${s.status}`).join(", ")}) · ${detail}`);
+      return detail;
+    }),
+    timed("Elysium rooms", async () => {
+      if (!chainConfig()) return ELYSIUM_OFF;
+      const v = await elysiumRooms();
+      if (v.mismatched.length) throw new Error(`${v.mismatched.length} of ${v.rooms} open Elysium rooms don't match the contract: ${v.mismatched.slice(0, 3).join(", ")}`);
+      return v.rooms ? `${v.rooms} open Elysium room${v.rooms === 1 ? "" : "s"}, all match the contract` : "no open Elysium rooms";
     }),
     timed("Render worker", async () => {
       if (!worker) throw new Error(`no answer from ${WORKER_HEALTH_URL}`);

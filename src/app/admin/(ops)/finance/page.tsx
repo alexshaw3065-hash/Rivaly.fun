@@ -6,7 +6,8 @@ import { escrowPosition } from "@/lib/admin/health";
 import { explorerTxUrl } from "@/lib/wallet/constants";
 import { Bars, DataTable, Kpi, KpiGrid, PageHeader, Section, StatePill, Tabs, num, usd, when, type Column } from "@/components/admin/ui";
 import { ActionButton } from "@/components/admin/admin-forms";
-import { withdrawRivalyFees } from "@/app/admin/actions";
+import { collectElysiumRivalyFees, withdrawRivalyFees } from "@/app/admin/actions";
+import { chainConfig } from "@/lib/chain/config";
 
 // The money: what escrow holds against what it owes, every transaction with
 // its on-chain receipt, stakes, payouts, fees and revenue, and anything that
@@ -53,14 +54,19 @@ async function OverviewTab({ canWithdraw }: { canWithdraw: boolean }) {
     rpc<Day[]>("admin_daily", { p_days: 30 }),
     escrowPosition().catch(() => null),
     admin.from("platform_settings").select("fees_enabled, rivaly_fee_bps, host_fee_bps, fee_wallet").eq("id", true).maybeSingle(),
-    admin.from("room_fees").select("cents, claim:fee_claims(status)").eq("kind", "rivaly"),
+    admin.from("room_fees").select("cents, chain, claim:fee_claims(status)").eq("kind", "rivaly"),
     admin.from("room_fees").select("cents, claim:fee_claims(status)").eq("kind", "host"),
   ]);
   const unpaid = (rows: unknown) =>
     ((rows ?? []) as { cents: number; claim: { status: string } | null }[]).filter((f) => f.claim?.status !== "confirmed").reduce((s, f) => s + Number(f.cents), 0);
-  const rivalyAvailable = ((rivalyFees ?? []) as unknown as { cents: number; claim: { status: string } | null }[])
-    .filter((f) => !f.claim || f.claim.status === "failed")
-    .reduce((s, f) => s + Number(f.cents), 0);
+  // Each chain's fees are paid from where they're held: Solana's from escrow, Elysium's from the contract.
+  const available = (chain: "solana" | "elysium") =>
+    ((rivalyFees ?? []) as unknown as { cents: number; chain: string; claim: { status: string } | null }[])
+      .filter((f) => f.chain === chain && (!f.claim || f.claim.status === "failed"))
+      .reduce((s, f) => s + Number(f.cents), 0);
+  const rivalyAvailable = available("solana");
+  const elysiumAvailable = available("elysium");
+  const elysiumOn = chainConfig() !== null;
 
   return (
     <>
@@ -78,7 +84,10 @@ async function OverviewTab({ canWithdraw }: { canWithdraw: boolean }) {
         <KpiGrid>
           <Kpi label="Fees" value={settings?.fees_enabled ? "On" : "Off"} tone={settings?.fees_enabled ? "good" : "neutral"} sub={`${(settings?.rivaly_fee_bps ?? 0) / 100}% Rivaly + ${(settings?.host_fee_bps ?? 0) / 100}% host`} href="/admin/settings" />
           <Kpi label="Rivaly fees earned" value={usd(o.fees_rivaly)} />
-          <Kpi label="Rivaly: ready to withdraw" value={usd(rivalyAvailable)} tone={rivalyAvailable ? "good" : "neutral"} />
+          <Kpi label="Rivaly: ready to withdraw" value={usd(rivalyAvailable)} tone={rivalyAvailable ? "good" : "neutral"} sub="Solana rooms, in escrow" />
+          {(elysiumOn || elysiumAvailable > 0) && (
+            <Kpi label="Rivaly: ready to collect" value={usd(elysiumAvailable)} tone={elysiumAvailable ? "good" : "neutral"} sub="Elysium rooms, in the contract" />
+          )}
           <Kpi label="Host fees earned" value={usd(o.fees_host)} />
           <Kpi label="Hosts: not yet claimed" value={usd(unpaid(openClaims))} />
           <Kpi label="Fee wallet" value={<span className="break-all text-caption">{settings?.fee_wallet ?? "not set"}</span>} />
@@ -90,6 +99,16 @@ async function OverviewTab({ canWithdraw }: { canWithdraw: boolean }) {
               confirmWord="WITHDRAW"
               action={withdrawRivalyFees}
               help="Sends every unwithdrawn Rivaly fee from escrow to the fee wallet in one transfer. Recorded before it's signed; if it fails, it goes back to available."
+            />
+          </div>
+        )}
+        {canWithdraw && elysiumOn && (
+          <div className="mt-4 max-w-md">
+            <ActionButton
+              label={`Collect ${usd(elysiumAvailable)} from Elysium to the treasury`}
+              confirmWord="COLLECT"
+              action={collectElysiumRivalyFees}
+              help="Rivaly's fees from Elysium rooms, sent by the RivalyRooms contract to the treasury address set in the contract (not the fee wallet above). Goes ahead only when the ledger matches the contract."
             />
           </div>
         )}

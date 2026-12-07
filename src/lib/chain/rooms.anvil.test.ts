@@ -10,6 +10,7 @@ import {
   createPublicClient,
   createTestClient,
   createWalletClient,
+  encodeFunctionData,
   http,
   parseEther,
   type Address,
@@ -129,6 +130,27 @@ describe("settling rooms on a local chain", { skip: !URL && "ANVIL_URL not set" 
     assert.equal(again.state, "paid");
     assert.equal(again.state === "paid" && again.paid.size, 0);
     assert.equal(await usdcCents(reader, cfg, b.address), 10_000 - 3_000 + cents("b"));
+
+    // The fees wait in the contract: the host claims theirs, Rivaly's goes to the treasury.
+    const abi = artifact("RivalyRooms").abi;
+    const view = (functionName: string, args: unknown[] = []) => reader.readContract({ address: cfg.rooms, abi, functionName, args }) as Promise<bigint>;
+    assert.equal(Number(await view("hostBalanceCents", [host])), plan.hostCents);
+    assert.equal(Number(await view("treasuryAccruedCents")), plan.rivalyCents);
+    const hostRow = await settleJob(deps, {
+      key: `host_claim:${room}`, role: "relayer", kind: "host_claim", to: cfg.rooms,
+      data: encodeFunctionData({ abi, functionName: "claimHostFees", args: [host] }),
+    });
+    assert.equal(hostRow.status, "confirmed", hostRow.last_error ?? "");
+    assert.equal(await usdcCents(reader, cfg, host), plan.hostCents, "host paid exactly their fee");
+    const treasuryBefore = await usdcCents(reader, cfg, owner.address);
+    const collect = await settleJob(deps, {
+      key: `rivaly_collect:${room}`, role: "relayer", kind: "rivaly_collect", to: cfg.rooms,
+      data: encodeFunctionData({ abi, functionName: "collectTreasury", args: [] }),
+    });
+    assert.equal(collect.status, "confirmed", collect.last_error ?? "");
+    assert.equal((await usdcCents(reader, cfg, owner.address)) - treasuryBefore, plan.rivalyCents, "treasury got exactly Rivaly's fee");
+    // Solvent: what the contract holds covers what it still owes.
+    assert.ok((await usdcCents(reader, cfg, cfg.rooms)) >= Number(await view("liabilitiesCents")));
   });
 
   it("voids a room nobody resolved by its expiry, and refunds everyone straight away", async () => {

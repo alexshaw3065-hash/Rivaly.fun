@@ -8,6 +8,7 @@ import { db, eventContext, loadEvents } from "@/lib/admin/data";
 import { describeEvent, type EventLine } from "@/lib/admin/events";
 import { settleRoom } from "@/lib/settlement/settle";
 import { escrowConfigured, sendSignedBatch, signPayoutBatch } from "@/lib/escrow/escrow";
+import { collectElysiumTreasury } from "@/lib/chain/fees";
 
 // Every admin action: the role is re-checked here on the server, a reason
 // is required for anything that affects a person or money, and each one is
@@ -289,6 +290,29 @@ export async function withdrawRivalyFees(reason: string): Promise<ActionResult> 
   }
   revalidatePath("/admin/finance");
   return { ok: true, message: `$${(cents / 100).toFixed(2)} withdrawn to ${wallet.slice(0, 4)}…${wallet.slice(-4)}.` };
+}
+
+/** Rivaly's fees from Elysium rooms: collected from the RivalyRooms contract to the treasury it names. */
+export async function collectElysiumRivalyFees(reason: string): Promise<ActionResult> {
+  const me = await adminForAction("owner");
+  if ("error" in me) return fail(me.error);
+  if (needReason(reason)) return fail("Add a reason.");
+  const r = await collectElysiumTreasury(db(), me.userId).catch((e) => ({ ok: false as const, error: e instanceof Error ? e.message : String(e) }));
+  if (!r.ok) return fail(r.error);
+  await recordAdminAction({
+    adminId: me.userId,
+    via: me.via,
+    action: "collect_elysium_rivaly_fees",
+    targetType: "fees",
+    targetId: r.txHash ?? "queued",
+    reason,
+    after: { cents: r.cents, tx: r.txHash },
+  });
+  revalidatePath("/admin/finance");
+  return {
+    ok: true,
+    message: r.landed ? `$${(r.cents / 100).toFixed(2)} collected to the treasury.` : `$${(r.cents / 100).toFixed(2)} sent — still confirming on Elysium (checked every minute).`,
+  };
 }
 
 // ── Admins ───────────────────────────────────────────────────────────

@@ -19,7 +19,12 @@ export const RIVALY_ROOMS_PROGRAM_ID = "FwPoC3NgmMVwoHk7QUGGotmx7dbsSNF5E6N7enxx
 // out loud instead of letting it fail as an opaque RPC error.
 export const MIN_SOL_FOR_WITHDRAWAL = 0.003;
 
+// Elysium transactions (0x… hashes) open on Elysium's explorer; testnet until
+// NEXT_PUBLIC_ELYSIUM_EXPLORER_URL says otherwise.
+const ELYSIUM_EXPLORER = process.env.NEXT_PUBLIC_ELYSIUM_EXPLORER_URL ?? "https://test-explorer.elysium.kinetiq.xyz";
+
 export function explorerTxUrl(signature: string): string {
+  if (/^0x[0-9a-fA-F]{64}$/.test(signature)) return `${ELYSIUM_EXPLORER}/tx/${signature}`;
   return `https://explorer.solana.com/tx/${signature}?cluster=${SOLANA_EXPLORER_CLUSTER}`;
 }
 

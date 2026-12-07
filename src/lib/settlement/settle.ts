@@ -21,6 +21,7 @@ import { payElysiumRoom } from "./settle-elysium";
 import { programRoomOf, refundProgramStake } from "@/lib/escrow/program-recovery";
 import { readChainRoom } from "@/lib/escrow/program";
 import { elysiumRoomOf, recoverElysiumStakes } from "@/lib/chain/stake-flow";
+import { recoverElysiumClaims } from "@/lib/chain/fees";
 
 type Admin = ReturnType<typeof createAdminClient>;
 
@@ -267,6 +268,8 @@ async function recoverClaims(admin: Admin): Promise<void> {
   const { data } = await admin
     .from("fee_claims")
     .select("id, status, payout_tx_signature, payout_valid_until_height")
+    // Elysium claims are finished from their queue rows (recoverElysiumClaims).
+    .eq("chain", "solana")
     .in("status", ["pending", "sent"])
     .lt("created_at", cutoff)
     .limit(50);
@@ -399,6 +402,7 @@ export async function settleDueRooms(budgetMs = 45_000): Promise<SettleRunResult
       return 0;
     }));
   await recoverClaims(admin).catch((e) => console.error("[settlement] claim recovery:", e instanceof Error ? e.message : e));
+  await recoverElysiumClaims(admin).catch((e) => console.error("[settlement] elysium claim recovery:", e instanceof Error ? e.message : e));
 
   // Reconciliation: escrow must always hold at least what open rooms owe.
   const { data: owed } = await admin
@@ -410,7 +414,8 @@ export async function settleDueRooms(budgetMs = 45_000): Promise<SettleRunResult
     .not("stake_tx_signature", "is", null);
   const stakesOwed = ((owed ?? []) as { amount_cents: number }[]).reduce((s, e) => s + e.amount_cents, 0);
   // Fees earned but not yet paid out of escrow (unclaimed, or a claim still landing).
-  const { data: feeRows } = await admin.from("room_fees").select("cents, claim:fee_claims(status)");
+  // Only Solana fees sit in the escrow wallet; Elysium fees are in the contract.
+  const { data: feeRows } = await admin.from("room_fees").select("cents, claim:fee_claims(status)").eq("chain", "solana");
   const feesOwed = ((feeRows ?? []) as unknown as { cents: number; claim: { status: string } | null }[])
     .filter((f) => f.claim?.status !== "confirmed")
     .reduce((s, f) => s + Number(f.cents), 0);
