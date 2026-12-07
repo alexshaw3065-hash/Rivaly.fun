@@ -1,5 +1,6 @@
-// The Rivaly logo, drawn from the brand geometry in lib/brand.ts: crisp at
-// every size, and the lettering and centre spot follow the text colour, so
+// The Rivaly logo, drawn from the brand geometry in lib/brand.ts (the mark,
+// and the wordmark in Cabinet Grotesk outlines): crisp at every size, and
+// the lettering and centre spot follow the text colour, so
 // light and dark mode need nothing special. The two halves keep the brand
 // blue and green in both themes.
 
@@ -7,14 +8,10 @@ import {
   BRAND_BLUE,
   BRAND_GREEN,
   LOCKUP_VIEWBOX,
-  LOCKUP_WORD_BOX,
   MARK_PATHS,
   MARK_VIEWBOX,
-  WORD_BOWL,
-  WORD_DOT,
-  WORD_STROKES,
-  WORD_STROKE_WIDTH,
-  WORD_VIEWBOX,
+  WORDMARK_D,
+  WORDMARK_TRANSFORM,
   cutFor,
   type MarkCut,
 } from "@/lib/brand";
@@ -33,8 +30,6 @@ function MarkShapes({ cut }: { cut: MarkCut }) {
 /** Mark and lettering. `height` is the logo's full height in px. */
 export function RivalyWordmark({ height = 24 }: { height?: number }) {
   const L = LOCKUP_VIEWBOX;
-  const b = LOCKUP_WORD_BOX;
-  const v = WORD_VIEWBOX;
   return (
     <svg
       role="img"
@@ -47,15 +42,7 @@ export function RivalyWordmark({ height = 24 }: { height?: number }) {
       {/* The mark is as tall as the lockup, so small app sizes get the
           small cut. */}
       <MarkShapes cut={cutFor(height)} />
-      <svg x={b.x} y={b.y} width={b.w} height={b.h} viewBox={`${v.x} ${v.y} ${v.w} ${v.h}`}>
-        <g fill="none" stroke="currentColor" strokeWidth={WORD_STROKE_WIDTH} strokeLinecap="round" strokeLinejoin="round">
-          {WORD_STROKES.map((d) => (
-            <path key={d} d={d} />
-          ))}
-          <circle cx={WORD_BOWL.cx} cy={WORD_BOWL.cy} r={WORD_BOWL.r} />
-        </g>
-        <circle cx={WORD_DOT.cx} cy={WORD_DOT.cy} r={WORD_DOT.r} fill="currentColor" />
-      </svg>
+      <path fill="currentColor" transform={WORDMARK_TRANSFORM} d={WORDMARK_D} />
     </svg>
   );
 }
