@@ -19,12 +19,12 @@ import {
   type MarkCut,
 } from "@/lib/brand";
 
-function MarkShapes({ cut, mono }: { cut: MarkCut; mono: boolean }) {
+function MarkShapes({ cut }: { cut: MarkCut }) {
   const m = MARK_PATHS[cut];
   return (
     <>
-      <path fill={mono ? "currentColor" : BRAND_BLUE} d={m.left} />
-      <path fill={mono ? "currentColor" : BRAND_GREEN} d={m.right} />
+      <path fill={BRAND_BLUE} d={m.left} />
+      <path fill={BRAND_GREEN} d={m.right} />
       <circle fill="currentColor" cx="60" cy="60" r={m.spot} />
     </>
   );
@@ -46,7 +46,7 @@ export function RivalyWordmark({ height = 24 }: { height?: number }) {
     >
       {/* The mark is as tall as the lockup, so small app sizes get the
           small cut. */}
-      <MarkShapes cut={cutFor(height)} mono={false} />
+      <MarkShapes cut={cutFor(height)} />
       <svg x={b.x} y={b.y} width={b.w} height={b.h} viewBox={`${v.x} ${v.y} ${v.w} ${v.h}`}>
         <g fill="none" stroke="currentColor" strokeWidth={WORD_STROKE_WIDTH} strokeLinecap="round" strokeLinejoin="round">
           {WORD_STROKES.map((d) => (
@@ -61,20 +61,14 @@ export function RivalyWordmark({ height = 24 }: { height?: number }) {
 }
 
 /**
- * The mark alone. In brand colour by default; `muted` draws it in one colour
- * (the surrounding text colour) to sit with inactive line icons in the tab
- * bar and sidebar.
+ * The mark alone, always in brand colour, including as the Rooms icon in the
+ * tab bar and sidebar (the founder's call: the brand never goes grey). The
+ * tab's label shows whether it's selected.
  */
-export function RivalyMark({ height = 18, muted = false }: { height?: number; muted?: boolean }) {
+export function RivalyMark({ height = 18 }: { height?: number }) {
   return (
-    <svg
-      aria-hidden
-      viewBox={MARK_VIEWBOX}
-      height={height}
-      width={(height * 94) / 108}
-      className={`block shrink-0 transition-colors duration-150 ${muted ? "" : "text-foreground"}`}
-    >
-      <MarkShapes cut={cutFor(height)} mono={muted} />
+    <svg aria-hidden viewBox={MARK_VIEWBOX} height={height} width={(height * 94) / 108} className="block shrink-0 text-foreground">
+      <MarkShapes cut={cutFor(height)} />
     </svg>
   );
 }

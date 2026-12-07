@@ -73,7 +73,7 @@ export function Sidebar() {
               <span className="shrink-0">
                 {mark ? (
                   <span className="flex h-[19px] w-[19px] items-center justify-center">
-                    <RivalyMark height={16} muted={!active} />
+                    <RivalyMark height={16} />
                   </span>
                 ) : Icon ? (
                   <Icon />

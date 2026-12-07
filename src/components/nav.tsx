@@ -106,7 +106,7 @@ export function Nav({ children }: { children: ReactNode }) {
       case "search":
         return <span className="[&>svg]:h-[22px] [&>svg]:w-[22px]"><SearchIcon /></span>;
       case "rooms":
-        return <RivalyMark height={20} muted={!active} />;
+        return <RivalyMark height={20} />;
       case "arena":
         return <ColosseumIcon size={23} />;
       case "me":
