@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { mapMatchRow, MATCH_COLUMNS, type MatchRow } from "@/lib/supabase/match-mapper";
 import { mapRoomRow, ROOM_COLUMNS, ROOM_UUID_RE, type RoomRow, type RoomWithTotals } from "@/lib/supabase/room-mapper";
@@ -38,12 +38,23 @@ let publicLast: RoomWithMatch[] | null = null;
 
 /**
  * Home's server-read rooms (home-data.ts), so the first paint already has
- * them. On the server every render takes the latest; in the browser only an
- * empty cache is filled — a fresher read already there wins — and the mount
- * still refreshes it as usual (the cache window isn't set, so it re-reads).
+ * them. In the browser this fills an empty cache — a fresher read already
+ * there wins — and the mount still refreshes it as usual (the cache window
+ * isn't set, so it re-reads). On the server it does nothing: a module
+ * variable there outlives the request, so one page's rooms would leak into
+ * the next page rendered (a hydration mismatch). The server render gets them
+ * from PublicRoomsSeed instead, scoped to that render.
  */
 export function seedPublicRooms(items: RoomWithMatch[]) {
-  if (typeof window === "undefined" || publicLast === null) publicLast = items;
+  if (typeof window !== "undefined" && publicLast === null) publicLast = items;
+}
+
+/** The current render's server-read rooms (Home provides it). */
+export const PublicRoomsSeed = createContext<RoomWithMatch[] | null>(null);
+
+/** The browser's last list; never the server's, which belongs to no one request. */
+function lastList(): RoomWithMatch[] | null {
+  return typeof window === "undefined" ? null : publicLast;
 }
 
 /** Open and live public rooms, newest first. Cached briefly so a page with several room sections makes one read. */
@@ -110,8 +121,9 @@ export async function fetchRoomsByIds(ids: string[]): Promise<RoomWithMatch[]> {
 }
 
 export function usePublicRooms(): { items: RoomWithMatch[]; isLoading: boolean } {
-  const [items, setItems] = useState<RoomWithMatch[]>(() => publicLast ?? []);
-  const [isLoading, setIsLoading] = useState(() => publicLast === null);
+  const seed = useContext(PublicRoomsSeed);
+  const [items, setItems] = useState<RoomWithMatch[]>(() => lastList() ?? seed ?? []);
+  const [isLoading, setIsLoading] = useState(() => (lastList() ?? seed) === null);
   useEffect(() => {
     let cancelled = false;
     fetchPublicRooms().then((rows) => {

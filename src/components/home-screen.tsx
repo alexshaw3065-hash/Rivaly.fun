@@ -9,8 +9,8 @@ import { RoomsMatchesBrowser } from "@/components/rooms-matches-browser";
 import { EmptyRooms } from "@/components/empty-rooms";
 import { FeatureCardShape } from "@/components/loading-shapes";
 import { SectionHeader } from "@/components/ui";
-import { seedPublicRooms } from "@/lib/use-real-rooms";
-import { seedMatches } from "@/lib/use-real-matches";
+import { PublicRoomsSeed, seedPublicRooms } from "@/lib/use-real-rooms";
+import { MatchesSeed, seedMatches } from "@/lib/use-real-matches";
 import type { HomeData } from "@/lib/home-data";
 
 // Redesigned against our sketch (2026-08-15): search pill, an
@@ -23,11 +23,23 @@ import type { HomeData } from "@/lib/home-data";
 // links and the plain-text "what is Rivaly" that search engines and AI
 // assistants read (they don't run this component's data fetching).
 export function HomeScreen({ footer, initial }: { footer?: React.ReactNode; initial?: HomeData | null }) {
-  // The server's first read (home-data.ts), handed to the data hooks before they run.
+  // The server's first read (home-data.ts), handed to the data hooks before
+  // they run: through context for this render (which is all the server has),
+  // and into the browser's shared caches so other screens open with it too.
   if (initial) {
     seedPublicRooms(initial.rooms);
     seedMatches(initial.matches);
   }
+  return (
+    <PublicRoomsSeed value={initial?.rooms ?? null}>
+      <MatchesSeed value={initial?.matches ?? null}>
+        <HomeBody footer={footer} />
+      </MatchesSeed>
+    </PublicRoomsSeed>
+  );
+}
+
+function HomeBody({ footer }: { footer?: React.ReactNode }) {
   const { slides: exploding, isLoading: explodingLoading } = useExplodingSlides();
   const [selectedLeagues, setSelectedLeagues] = useState<string[]>([]);
 

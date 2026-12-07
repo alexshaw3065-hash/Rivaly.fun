@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { scoredCompetitionIds } from "@/lib/supabase/scored-competitions";
 import { mapMatchRow, MATCH_COLUMNS, type MatchRow } from "@/lib/supabase/match-mapper";
@@ -62,9 +62,20 @@ async function fetchMatches(): Promise<Match[]> {
 /**
  * Home's server-read matches (home-data.ts), so the first paint has them.
  * Marked stale (at: 0), so the mount still refreshes them in the background.
+ * Browser only: on the server a module variable outlives the request, so
+ * Home's matches would show up in the next page rendered (a hydration
+ * mismatch). The server render gets them from MatchesSeed instead.
  */
 export function seedMatches(rows: Match[]) {
-  if (typeof window === "undefined" || cache === null) cache = { rows, at: 0 };
+  if (typeof window !== "undefined" && cache === null) cache = { rows, at: 0 };
+}
+
+/** The current render's server-read matches (Home provides it). */
+export const MatchesSeed = createContext<Match[] | null>(null);
+
+/** The browser's shared cache; never the server's, which belongs to no one request. */
+function cachedRows(): Match[] | null {
+  return typeof window === "undefined" ? null : (cache?.rows ?? null);
 }
 
 /** Fetch into the shared cache (deduplicated). `force` ignores freshness. */
@@ -126,9 +137,10 @@ function subscribeLive(listener: () => void): () => void {
 
 /** Real fixtures and scores. No fixtures means an empty list — never sample matches. */
 export function useRealMatches(): RealMatches {
-  // Start from the shared cache when it's there — no loading flash.
-  const [rows, setRows] = useState<Match[] | null>(() => cache?.rows ?? null);
-  const [isLoading, setIsLoading] = useState(() => cache === null);
+  // Start from the shared cache (or this render's seed) — no loading flash.
+  const seed = useContext(MatchesSeed);
+  const [rows, setRows] = useState<Match[] | null>(() => cachedRows() ?? seed);
+  const [isLoading, setIsLoading] = useState(() => (cachedRows() ?? seed) === null);
 
   const load = useCallback(async (force = false) => {
     try {
