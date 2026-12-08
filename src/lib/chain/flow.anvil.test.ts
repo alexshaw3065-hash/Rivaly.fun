@@ -38,6 +38,7 @@ import {
 import { claimElysiumHostFees, collectElysiumTreasury, contractBooks, hostBalanceCents, recoverElysiumClaims } from "./fees.ts";
 import { payElysiumRoom } from "../settlement/settle-elysium.ts";
 import { MemoryAdmin } from "./testing/memory-admin.ts";
+import { signStakeDraft } from "./sign-stake.ts";
 
 const URL = process.env.ANVIL_URL;
 const root = new globalThis.URL("../../../", import.meta.url);
@@ -116,11 +117,12 @@ describe("Elysium flows with the database (in memory) and a local chain", { skip
     };
     db.rows("stake_intents").push(intent);
     const draft = draftFromJson(prep.draftJson);
-    const m = stakeMessages(draft);
-    const sigs = {
-      stake: await user.account.signTypedData(m.stake),
-      usdcPermit: m.usdcPermit ? await user.account.signTypedData(m.usdcPermit) : null,
-    };
+    // Signed exactly as the browser does it (sign-stake.ts), with the user's own key.
+    const sigs = await signStakeDraft(
+      JSON.parse(JSON.stringify(prep.draftJson)),
+      { side: terms.side, amountCents: terms.amountCents, signer: user.account.address },
+      (data) => user.account.signTypedData(data),
+    );
     return { intent, sigs, draft };
   }
 
@@ -274,6 +276,30 @@ describe("Elysium flows with the database (in memory) and a local chain", { skip
     assert.equal(await usdc(host.account.address), before, "every cent back");
     assert.equal(await returnUnrecordedRooms(admin, await chainNow()), 0, "nothing left to do");
     assert.ok((await contractBooks()).solvent);
+  });
+
+  it("the browser refuses to sign a prepared stake that isn't what the user picked", async () => {
+    const host = await newUser();
+    const kickoff = new Date(((await chainNow()) + 3_600) * 1000).toISOString();
+    const terms = newRoomTerms(host.account.address, kickoff, 300, 200, "yes", 1_000);
+    const prep = await prepareElysium(host.account.address, terms);
+    let asked = 0;
+    const sign = async (data: Parameters<typeof host.account.signTypedData>[0]) => {
+      asked++;
+      return host.account.signTypedData(data);
+    };
+    const other = privateKeyToAccount(generatePrivateKey()).address;
+    for (const wrong of [
+      { side: "no" as const, amountCents: 1_000, signer: host.account.address },
+      { side: "yes" as const, amountCents: 2_000, signer: host.account.address },
+      { side: "yes" as const, amountCents: 1_000, signer: other },
+    ]) {
+      await assert.rejects(signStakeDraft(prep.draftJson, wrong, sign), /doesn't match/);
+    }
+    assert.equal(asked, 0, "the wallet was never asked to sign");
+    const ok = await signStakeDraft(prep.draftJson, { side: "yes", amountCents: 1_000, signer: host.account.address.toLowerCase() }, sign);
+    assert.equal(asked, 2, "first stake: the stake and the one-time USDC permission");
+    assert.match(ok.stake, /^0x[0-9a-f]{130}$/);
   });
 
   it("a tampered draft or a wrong signature is refused before anything is sent", async () => {

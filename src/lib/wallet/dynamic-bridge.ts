@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import type { Hex, TypedDataDefinition } from "viem";
 
 // The one place the app reads Dynamic (sign-in + wallets) from — WITHOUT
 // importing Dynamic's SDK. The SDK is ~740KB compressed (2.8MB of code); on a
@@ -16,6 +17,8 @@ export interface BridgeWallet {
   isSolana: boolean;
   /** The Elysium (EVM) embedded wallet. Never used for Solana staking or withdrawing. */
   isEvm: boolean;
+  /** EVM wallets only: signs an EIP-712 message on Elysium (shows the wallet's confirm sheet). */
+  signTypedData?(data: TypedDataDefinition): Promise<Hex>;
   getSigner(): Promise<{ signTransaction(tx: unknown): Promise<{ serialize(opts: { requireAllSignatures: boolean; verifySignatures: boolean }): Uint8Array }> }>;
   sendBalance(args: { amount: string; toAddress: string; token?: { address: string; decimals: number } }): Promise<string | undefined>;
 }

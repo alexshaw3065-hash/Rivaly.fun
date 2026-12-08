@@ -160,6 +160,12 @@ function DynamicPublisher() {
           address: w.address,
           isSolana: isSolanaWallet(w),
           isEvm: isEthereumWallet(w),
+          signTypedData: isEthereumWallet(w)
+            ? async (data) => {
+                const client = await w.getWalletClient(String(ELYSIUM.id));
+                return client.signTypedData({ ...data, account: client.account } as Parameters<typeof client.signTypedData>[0]);
+              }
+            : undefined,
           getSigner: () => wallet.getSigner(),
           sendBalance: (args) => wallet.sendBalance(args),
         };
