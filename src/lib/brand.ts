@@ -70,12 +70,3 @@ export function lockupSvg(opts: { word: string; spot: string; left?: string; rig
 export function svgDataUri(svg: string): string {
   return `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
 }
-
-/**
- * The app tile (the X profile picture and app/icon.svg): the mark in white on
- * deep blue. Used as the logo's mark in the app header since 2026-12-08 — one
- * colour reads as one shape at header size, where the two-colour mark split
- * into two objects.
- */
-export const TILE_TOP = "#3b63ff";
-export const TILE_BOTTOM = "#1c3bcf";

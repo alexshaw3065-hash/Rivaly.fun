@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { HomeIcon, SearchIcon, ColosseumIcon, ChevronIcon, PersonIcon, XIcon, TiktokIcon, LinkedInIcon } from "./icons";
-import { RivalyLogo, RivalyMark, RivalyTile } from "./rivaly-wordmark";
+import { RivalyMark, RivalyWordmark } from "./rivaly-wordmark";
 import { SOCIALS } from "@/lib/socials";
 import { COMPANY_TABS } from "@/lib/company";
 import { Avatar } from "./avatar";
@@ -56,8 +56,8 @@ export function Sidebar() {
       {/* The logo's mark sits on the same centre line as the nav icons
           below it (px-6). Collapsed, the mark alone. */}
       <Link href="/" aria-label="Rivaly home" className="flex h-16 shrink-0 items-center px-6">
-        <span className="sb-mini"><RivalyTile size={30} /></span>
-        <span className="sb-full"><RivalyLogo height={30} /></span>
+        <span className="sb-mini"><RivalyMark height={30} /></span>
+        <span className="sb-full"><RivalyWordmark height={30} /></span>
       </Link>
 
       <nav className="flex flex-1 flex-col gap-1 px-3">
