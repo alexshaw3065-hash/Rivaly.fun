@@ -27,6 +27,21 @@ export const elysium = defineChain({
 
 const CHAINS: Record<number, Chain> = { [elysiumTestnet.id]: elysiumTestnet, [elysium.id]: elysium };
 
+/**
+ * Where wallet history starts reading on each chain: the block Rivaly's
+ * contracts (and Test USDC) were deployed in. Nothing of ours exists before it.
+ */
+export const HISTORY_FROM_BLOCK: Record<number, bigint> = { [elysiumTestnet.id]: BigInt(34_755_508) };
+
+/** The chain the browser talks to (NEXT_PUBLIC_ELYSIUM_CHAIN_ID; testnet unless it names mainnet). */
+export const publicElysiumChain: Chain = Number(process.env.NEXT_PUBLIC_ELYSIUM_CHAIN_ID) === elysium.id ? elysium : elysiumTestnet;
+
+/** A transaction on the Elysium explorer, or null if this chain has none listed. */
+export function elysiumTxUrl(hash: string): string | null {
+  const base = publicElysiumChain.blockExplorers?.default.url;
+  return base ? `${base}/tx/${hash}` : null;
+}
+
 export interface ChainConfig {
   chain: Chain;
   rpcUrl: string;

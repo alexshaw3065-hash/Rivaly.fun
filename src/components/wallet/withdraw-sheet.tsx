@@ -9,7 +9,7 @@ import { formatUsdc } from "@/lib/wallet/format";
 import { useWallet } from "@/lib/wallet/wallet-context";
 import { useDynamicState } from "@/lib/wallet/dynamic-bridge";
 import { signSendDraft } from "@/lib/chain/sends";
-import { elysium as elysiumMainnet, elysiumTestnet } from "@/lib/chain/config";
+import { elysiumTxUrl } from "@/lib/chain/config";
 import { prepareElysiumWithdraw, submitElysiumWithdraw } from "@/app/wallet/elysium-withdraw-actions";
 
 // Loose client-side sanity check (base58, right length) — not a substitute
@@ -17,10 +17,6 @@ import { prepareElysiumWithdraw, submitElysiumWithdraw } from "@/app/wallet/elys
 // to reject it. The transfer itself is the real gate.
 const SOLANA_ADDRESS_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const EVM_ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
-
-const ELYSIUM_EXPLORER = (
-  Number(process.env.NEXT_PUBLIC_ELYSIUM_CHAIN_ID) === elysiumMainnet.id ? elysiumMainnet : elysiumTestnet
-).blockExplorers?.default.url;
 
 // Raw RPC/wallet errors are unreadable ("Attempt to debit an account but
 // found no record of a prior credit", "blockhash not found"). Money moving
@@ -162,9 +158,9 @@ export function WithdrawSheet({
         <div className="flex flex-col items-center gap-3 text-center">
           <p className="text-body text-foreground">Sent {formatUsdc(amountNum)} USDC.</p>
           {elysium ? (
-            ELYSIUM_EXPLORER && (
+            elysiumTxUrl(signature) && (
               <a
-                href={`${ELYSIUM_EXPLORER}/tx/${signature}`}
+                href={elysiumTxUrl(signature)!}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-body text-secondary underline hover:text-foreground"

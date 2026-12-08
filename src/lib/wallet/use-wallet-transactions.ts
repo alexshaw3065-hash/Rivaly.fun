@@ -4,6 +4,9 @@ import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { Profile } from "@/lib/types";
 import { reconcileWalletTransactions } from "./reconcile";
+import { elysiumWalletHistory } from "@/app/wallet/elysium-history-actions";
+import { elysiumTxUrl } from "@/lib/chain/config";
+import { explorerTxUrl } from "./constants";
 
 export interface WalletTransactionRow {
   id: string;
@@ -12,6 +15,20 @@ export interface WalletTransactionRow {
   counterpartyAddress: string | null;
   txSignature: string;
   createdAt: string;
+  /** What the row is, for the list ("Deposit", "Stake into a room", …). */
+  label: string;
+  /** Where to check it: the chain's explorer. */
+  href: string | null;
+}
+
+const LABELS = { deposit: "Deposit", withdrawal: "Withdrawal", stake: "Stake into a room", payout: "Payout from a room" } as const;
+
+// Transfers with Rivaly's escrow are stakes going in and winnings/refunds
+// coming back — named for what they are, not as generic deposits.
+const ESCROW = process.env.NEXT_PUBLIC_ESCROW_ADDRESS;
+function solanaLabel(incoming: boolean, counterparty: string | null): string {
+  if (ESCROW && counterparty === ESCROW) return incoming ? LABELS.payout : LABELS.stake;
+  return incoming ? LABELS.deposit : LABELS.withdrawal;
 }
 
 // The history list and the balance live in separate components, so a
@@ -25,11 +42,36 @@ export function notifyWalletTransactionsChanged() {
 }
 
 export function useWalletTransactions(profile: Profile | null) {
-  const isReal = profile?.dynamicWalletAddress != null;
+  // Accounts the Elysium switch covers see their Elysium wallet's history
+  // (as they see its balance); everyone else their Solana wallet's.
+  const elysium = profile?.elysium === true;
+  const isReal = elysium ? profile?.evmWalletAddress != null : profile?.dynamicWalletAddress != null;
   const [rows, setRows] = useState<WalletTransactionRow[]>([]);
   const [isLoading, setIsLoading] = useState(isReal);
 
   const load = useCallback(async (userId: string, reconcile = false) => {
+    if (elysium) {
+      // The server catches the log up to the chain and returns it labelled.
+      try {
+        const list = await elysiumWalletHistory();
+        setRows(
+          list.map((r) => ({
+            id: r.id,
+            type: r.incoming ? "deposit" : "withdrawal",
+            amountMicros: r.amountMicros,
+            counterpartyAddress: null,
+            txSignature: r.txHash,
+            createdAt: r.createdAt,
+            label: LABELS[r.label],
+            href: elysiumTxUrl(r.txHash),
+          })),
+        );
+      } catch {
+        // Keep what's shown; the next load tries again.
+      }
+      setIsLoading(false);
+      return;
+    }
     // Catch the log up to the chain first, so a deposit sent straight to the
     // receive address (no app-side callback to hook a row onto) still shows
     // up here. Best-effort: a failed reconcile just means the read below
@@ -56,10 +98,12 @@ export function useWalletTransactions(profile: Profile | null) {
         counterpartyAddress: r.counterparty_address as string | null,
         txSignature: r.tx_signature as string,
         createdAt: r.created_at as string,
+        label: solanaLabel(r.type === "deposit", r.counterparty_address as string | null),
+        href: explorerTxUrl(r.tx_signature as string),
       })),
     );
     setIsLoading(false);
-  }, []);
+  }, [elysium]);
 
   useEffect(() => {
     if (!isReal || !profile) return;
