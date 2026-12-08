@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { formatMoney } from "@/lib/mock-data";
-import { explorerTxUrl } from "@/lib/wallet/constants";
+import { explorerTxUrl, txNetwork } from "@/lib/wallet/constants";
 import { pct } from "@/lib/fees";
 import type { MyEntry } from "@/lib/supabase/entries";
 import { ButtonLink } from "./ui/button";
@@ -38,7 +38,7 @@ function Receipt({ signature, label }: { signature: string | null; label: string
   if (!signature) return null;
   return (
     <a href={explorerTxUrl(signature)} target="_blank" rel="noopener noreferrer" className="hover-link text-caption text-secondary underline underline-offset-2">
-      {label} ↗
+      {label.replace("{network}", txNetwork(signature))} ↗
     </a>
   );
 }
@@ -74,7 +74,7 @@ export function RoomResult({
         <p className="mt-1 text-body text-secondary">
           {entry ? `Your ${formatMoney(entry.amountCents)} ${settled ? "is back in your wallet" : "is on its way back"}.` : "Every stake was returned."}
         </p>
-        {entry && <Receipt signature={entry.payoutTxSignature} label="Verify the refund on Solana" />}
+        {entry && <Receipt signature={entry.payoutTxSignature} label="Verify the refund on {network}" />}
       </div>
     );
   }
@@ -100,7 +100,7 @@ export function RoomResult({
             .{feeBps > 0 && <> After the {pct(feeBps)} fee on winnings.</>}
           </p>
           <div className="mt-2 flex flex-wrap gap-3">
-            <Receipt signature={entry.payoutTxSignature} label="Verify payout on Solana" />
+            <Receipt signature={entry.payoutTxSignature} label="Verify payout on {network}" />
             <Receipt signature={entry.stakeTxSignature} label="Your stake" />
             {shareAs && (
               <span className="ml-auto text-label">

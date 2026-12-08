@@ -26,7 +26,7 @@ import { SideStands } from "@/components/room/side-stands";
 import { RoomTakeSide } from "@/components/room/room-take-side";
 import { RoomArenaCta } from "@/components/arena/arena-room-buttons";
 import { settleRoom } from "@/lib/settlement/settle";
-import { explorerTxUrl } from "@/lib/wallet/constants";
+import { explorerTxUrl, txNetwork } from "@/lib/wallet/constants";
 import { abbreviateClaim, teamIdentity } from "@/lib/team-identity";
 import type { EntrySide } from "@/lib/types";
 import { newNflClock } from "@/lib/nfl-clock";
@@ -355,7 +355,7 @@ export default async function RoomPage({
                         rel="noopener noreferrer"
                         className="hover-link mt-1 inline-block text-caption text-secondary underline underline-offset-2"
                       >
-                        Verify your stake on Solana ↗
+                        Verify your stake on {txNetwork(myEntry.stakeTxSignature)} ↗
                       </a>
                     )}
                   </div>

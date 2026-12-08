@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useCurrentUser } from "@/components/current-user-provider";
 import { formatMoney } from "@/lib/mock-data";
-import { explorerTxUrl } from "@/lib/wallet/constants";
+import { explorerTxUrl, txNetwork } from "@/lib/wallet/constants";
 import { pct, pendingHostRange, useFeeSettings } from "@/lib/fees";
 import { claimHostEarnings } from "@/app/wallet/actions";
 
@@ -183,7 +183,7 @@ export function HostingList({
           <p className="border-t border-line px-4 py-3 text-body text-foreground">
             {formatMoney(claim.cents)} sent to your wallet.{" "}
             <a href={explorerTxUrl(claim.signature)} target="_blank" rel="noopener noreferrer" className="text-secondary underline underline-offset-2">
-              Verify on Solana ↗
+              Verify on {txNetwork(claim.signature)} ↗
             </a>
           </p>
         )}

@@ -13,7 +13,7 @@ import { StakeInput, stakeError } from "./create-room/bet-step";
 import { WalletLine } from "./wallet/wallet-line";
 import { StakeButton } from "./stake-button";
 import { useStake } from "@/lib/escrow/use-stake";
-import { explorerTxUrl } from "@/lib/wallet/constants";
+import { explorerTxUrl, txNetwork } from "@/lib/wallet/constants";
 import { CallItPrompt } from "./arena/call-it-prompt";
 import { estimateWin, pct } from "@/lib/fees";
 import { haptic } from "@/lib/haptics";
@@ -104,7 +104,7 @@ export function JoinPanel({
             rel="noopener noreferrer"
             className="hover-link mt-2 inline-block text-caption text-secondary underline underline-offset-2"
           >
-            Verify your stake on Solana ↗
+            Verify your stake on {txNetwork(entered.signature)} ↗
           </a>
         )}
         {canCall && entered.cents !== null && <CallItPrompt roomId={roomId} side={entered.side} />}

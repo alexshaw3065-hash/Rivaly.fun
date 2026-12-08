@@ -28,6 +28,11 @@ export function explorerTxUrl(signature: string): string {
   return `https://explorer.solana.com/tx/${signature}?cluster=${SOLANA_EXPLORER_CLUSTER}`;
 }
 
+/** The network a receipt is on, for labels ("Verify your stake on Elysium"). Solana signatures are base58, which has no "0x". */
+export function txNetwork(signature: string): "Elysium" | "Solana" {
+  return /^0x[0-9a-fA-F]{64}$/.test(signature) ? "Elysium" : "Solana";
+}
+
 export function explorerAddressUrl(address: string): string {
   return `https://explorer.solana.com/address/${address}?cluster=${SOLANA_EXPLORER_CLUSTER}`;
 }

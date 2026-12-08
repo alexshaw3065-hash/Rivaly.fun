@@ -3,7 +3,7 @@
 import { withRef } from "@/lib/referral";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { formatMoney } from "@/lib/mock-data";
-import { explorerTxUrl } from "@/lib/wallet/constants";
+import { explorerTxUrl, txNetwork } from "@/lib/wallet/constants";
 import type { MyEntry } from "@/lib/supabase/entries";
 import { useCountUp } from "@/components/room-result";
 import { pct } from "@/lib/fees";
@@ -164,7 +164,7 @@ function Win({ entry, settled, sharePath, feeBps, onClose, card }: { entry: MyEn
       </p>
       {entry.payoutTxSignature && (
         <a href={explorerTxUrl(entry.payoutTxSignature)} target="_blank" rel="noopener noreferrer" className="hover-link mt-1 inline-block text-caption text-secondary underline underline-offset-2">
-          Verify the payout on Solana ↗
+          Verify the payout on {txNetwork(entry.payoutTxSignature)} ↗
         </a>
       )}
       <div className="mt-6 flex gap-2">
@@ -210,7 +210,7 @@ function Refund({ entry, settled, oneSided, onClose }: { entry: MyEntry | null; 
       </p>
       {entry?.payoutTxSignature && (
         <a href={explorerTxUrl(entry.payoutTxSignature)} target="_blank" rel="noopener noreferrer" className="hover-link mt-1 inline-block text-caption text-secondary underline underline-offset-2">
-          Verify the refund on Solana ↗
+          Verify the refund on {txNetwork(entry.payoutTxSignature)} ↗
         </a>
       )}
       <Button variant="secondary" size="lg" full className="mt-6" onClick={onClose}>

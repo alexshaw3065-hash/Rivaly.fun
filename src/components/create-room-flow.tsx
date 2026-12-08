@@ -24,7 +24,7 @@ import { openAuthModal } from "@/lib/auth-modal-store";
 import { useStakeable } from "@/lib/wallet/use-stakeable";
 import { useStake } from "@/lib/escrow/use-stake";
 import { StakeButton } from "./stake-button";
-import { explorerTxUrl } from "@/lib/wallet/constants";
+import { explorerTxUrl, txNetwork } from "@/lib/wallet/constants";
 import { useFeeSettings } from "@/lib/fees";
 import { HostEarnLine } from "./create-room/host-earn-line";
 import { LeagueMark } from "@/components/league-mark";
@@ -714,7 +714,7 @@ function CreatedView({
         rel="noopener noreferrer"
         className="enter-row hover-link mt-2 inline-flex items-center gap-1 text-caption text-secondary underline underline-offset-2"
       >
-        Verify your stake on Solana ↗
+        Verify your stake on {txNetwork(signature)} ↗
       </a>
 
       <div className="enter-row mt-6 flex items-center gap-2">

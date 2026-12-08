@@ -82,13 +82,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ roomId: 
   const [match, profile] = await Promise.all([getMatchById(room.matchId), getProfileByUsername(username)]);
   if (!match || !profile) return new Response("Not found", { status: 404 });
   const supabase = await createClient();
-  const { data: entry } = await supabase
-    .from("entries")
-    .select("side, amount_cents, is_winner, payout_cents")
-    .eq("room_id", room.id)
-    .eq("user_id", profile.id)
-    .maybeSingle();
+  const [{ data: entry }, { data: custody }] = await Promise.all([
+    supabase.from("entries").select("side, amount_cents, is_winner, payout_cents").eq("room_id", room.id).eq("user_id", profile.id).maybeSingle(),
+    supabase.from("rooms").select("custody").eq("id", room.id).maybeSingle(),
+  ]);
   if (!entry) return new Response("Not found", { status: 404 });
+  // The money's network, as the room holds it: Elysium rooms say so, every other room is Solana.
+  const network = custody?.custody === "elysium" ? "Elysium testnet" : "Solana devnet";
 
   const pos = positionOf(room, { side: entry.side as EntrySide, amountCents: entry.amount_cents, isWinner: entry.is_winner, payoutCents: entry.payout_cents });
   const side = SIDE[pos.side];
@@ -191,7 +191,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ roomId: 
           </div>
           <div style={{ display: "flex", justifyContent: "space-between", marginTop: 18, fontSize: 19, color: FAINT }}>
             <div style={{ display: "flex" }}>rivaly.fun · people play people, never the house</div>
-            <div style={{ display: "flex" }}>Beta · test USDC on Solana devnet</div>
+            <div style={{ display: "flex" }}>{`Beta · test USDC on ${network}`}</div>
           </div>
         </div>
       </div>
