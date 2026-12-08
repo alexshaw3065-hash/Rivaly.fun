@@ -13,7 +13,31 @@ import { HeadToHeadView } from "@/components/profile/head-to-head";
 import { SharePositionButton } from "@/components/room/share-position";
 import { PnlChart } from "@/components/profile/pnl-chart";
 import { StakeButton } from "@/components/stake-button";
+import { FaucetMascot, type MascotMood } from "@/components/faucet/faucet-mascot";
 import { Amount, Badge, Button, Card, Chip, EmptyState, IconButton, ListGroup, ListRow, LiveBadge, SectionHeader, Segmented, Sheet, SidePill, Skeleton, SlideToConfirm, Tabs } from "@/components/ui";
+
+function MascotMoods() {
+  const [mood, setMood] = useState<MascotMood>("idle");
+  const give = () => {
+    setMood("giving");
+    window.setTimeout(() => setMood("asleep"), 1080);
+  };
+  return (
+    <div className="flex flex-col items-center gap-4 text-foreground">
+      <FaucetMascot mood={mood} />
+      <div className="flex flex-wrap justify-center gap-2">
+        <Button size="sm" variant="primary" onClick={give}>
+          Give
+        </Button>
+        {(["idle", "asleep", "empty"] as const).map((m) => (
+          <Chip key={m} selected={mood === m} onClick={() => setMood(m)}>
+            {m}
+          </Chip>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 function Row({ label, today, kit }: { label: string; today: ReactNode; kit: ReactNode }) {
   return (
@@ -348,6 +372,8 @@ export function KitPreview() {
           </div>
         }
       />
+
+      <Row label="Faucet mascot" today={<p className="text-caption text-tertiary">New</p>} kit={<MascotMoods />} />
 
       <Row
         label="Bottom sheet"

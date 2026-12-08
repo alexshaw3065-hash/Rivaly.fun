@@ -1,8 +1,8 @@
 import { atLeast, requireAdmin } from "@/lib/admin/guard";
 import { db, displayName } from "@/lib/admin/data";
 import { PageHeader, Section, Tabs, when } from "@/components/admin/ui";
-import { AddAdminForm, FeesForm, FlagSwitch, LimitsForm, SignupGrantForm, SmallAction } from "@/components/admin/admin-forms";
-import { addAdmin, removeAdmin, setFeatureFlag, updateFees, updateLimits, updateSignupGrant } from "@/app/admin/actions";
+import { AddAdminForm, FaucetForm, FeesForm, FlagSwitch, LimitsForm, SignupGrantForm, SmallAction } from "@/components/admin/admin-forms";
+import { addAdmin, removeAdmin, setFeatureFlag, updateFees, updateFaucet, updateLimits, updateSignupGrant } from "@/app/admin/actions";
 import { welcomeWalletStatus } from "@/lib/grants/signup";
 import { elysiumWelcomeStatus } from "@/lib/grants/signup-elysium";
 import { chainConfig } from "@/lib/chain/config";
@@ -16,6 +16,14 @@ async function sentToday(): Promise<number | null> {
   const midnight = new Date();
   midnight.setUTCHours(0, 0, 0, 0);
   const { data } = await db().from("signup_grants").select("cents").neq("status", "failed").gte("created_at", midnight.toISOString());
+  return data ? data.reduce((t, g) => t + Number(g.cents), 0) : null;
+}
+
+/** Faucet dollars topped up (or in flight) since midnight UTC — what its daily cap counts. */
+async function faucetSentToday(): Promise<number | null> {
+  const midnight = new Date();
+  midnight.setUTCHours(0, 0, 0, 0);
+  const { data } = await db().from("faucet_claims").select("cents").neq("status", "failed").gte("created_at", midnight.toISOString());
   return data ? data.reduce((t, g) => t + Number(g.cents), 0) : null;
 }
 
@@ -80,12 +88,13 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   }
 
   const elysiumOn = chainConfig() !== null;
-  const [welcome, grantsToday, elysiumWelcome] = await Promise.all([
+  const [welcome, grantsToday, elysiumWelcome, faucetToday] = await Promise.all([
     welcomeWalletStatus().catch(() => null),
     sentToday(),
     elysiumOn ? elysiumWelcomeStatus().catch(() => null) : Promise.resolve(null),
+    elysiumOn ? faucetSentToday() : Promise.resolve(null),
   ]);
-  const { data: s } = await admin.from("platform_settings").select("fees_enabled, rivaly_fee_bps, host_fee_bps, fee_wallet, max_stake_cents, signup_grant_enabled, signup_grant_cents, signup_grant_daily_cap_cents, updated_at").eq("id", true).maybeSingle();
+  const { data: s } = await admin.from("platform_settings").select("fees_enabled, rivaly_fee_bps, host_fee_bps, fee_wallet, max_stake_cents, signup_grant_enabled, signup_grant_cents, signup_grant_daily_cap_cents, faucet_enabled, faucet_cents, faucet_cooldown_hours, faucet_daily_cap_cents, updated_at").eq("id", true).maybeSingle();
   return (
     <div>
       <PageHeader title="Settings" subtitle={s?.updated_at ? `Last changed ${when(s.updated_at)}` : undefined} />
@@ -140,6 +149,26 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             </p>
           )}
         </Section>
+        {elysiumOn && (
+          <Section title="Test USDC faucet" hint="Testnet only — remove before mainnet. Sent from the Elysium welcome wallet, never escrow.">
+            {faucetToday !== null && <p className="mb-3 text-caption text-secondary">${(faucetToday / 100).toFixed(2)} topped up today.</p>}
+            {atLeast(me.role, "owner") ? (
+              <FaucetForm
+                initial={{
+                  enabled: Boolean(s?.faucet_enabled),
+                  dollars: String((s?.faucet_cents ?? 1000) / 100),
+                  cooldownHours: String(s?.faucet_cooldown_hours ?? 24),
+                  dailyCapDollars: String((s?.faucet_daily_cap_cents ?? 50000) / 100),
+                }}
+                action={updateFaucet}
+              />
+            ) : (
+              <p className="rounded-card bg-surface p-4 text-label edge">
+                {s?.faucet_enabled ? `$${((s?.faucet_cents ?? 0) / 100).toFixed(2)} every ${s?.faucet_cooldown_hours}h.` : "Off."} Only an owner can change it.
+              </p>
+            )}
+          </Section>
+        )}
       </div>
     </div>
   );

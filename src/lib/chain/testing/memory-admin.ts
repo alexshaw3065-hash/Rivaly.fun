@@ -15,7 +15,7 @@ const err = (message: string): Result => ({ data: null, error: { message } });
 
 class Query implements PromiseLike<Result> {
   private filters: Filter[] = [];
-  private op: "select" | "update" | "insert" | "upsert" = "select";
+  private op: "select" | "update" | "insert" | "upsert" | "delete" = "select";
   private cols = "*";
   private patch: Row | Row[] = {};
   private upsertOpts: { onConflict?: string; ignoreDuplicates?: boolean } = {};
@@ -40,6 +40,10 @@ class Query implements PromiseLike<Result> {
   update(patch: Row) {
     this.op = "update";
     this.patch = patch;
+    return this;
+  }
+  delete() {
+    this.op = "delete";
     return this;
   }
   insert(rows: Row | Row[]) {
@@ -107,6 +111,13 @@ class Query implements PromiseLike<Result> {
     const rows = this.db.rows(this.table);
     const match = () => rows.filter((r) => this.filters.every((f) => f(r)));
     let out: Row[];
+    if (this.op === "delete") {
+      const gone = new Set(match());
+      const keep = rows.filter((r) => !gone.has(r));
+      rows.length = 0;
+      rows.push(...keep);
+      return { data: null, error: null };
+    }
     if (this.op === "update") {
       out = match();
       for (const r of out) Object.assign(r, structuredClone(this.patch as Row));

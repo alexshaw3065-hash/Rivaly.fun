@@ -24,6 +24,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { chainConfig } from "@/lib/chain/config";
 import { elysiumCoversUser } from "@/lib/chain/switch";
 import { elysiumGrantsReady, recoverElysiumGrants, sendElysiumGrant } from "./signup-elysium";
+import { recoverFaucetClaims } from "./faucet";
 
 const RPC_URL = process.env.SOLANA_RPC_URL ?? process.env.NEXT_PUBLIC_SOLANA_RPC_URL ?? "https://api.devnet.solana.com";
 const COMMITMENT: Commitment = "confirmed";
@@ -183,7 +184,8 @@ async function recoverSent(): Promise<number> {
  */
 export async function runSignupGrants(): Promise<{ recovered: number; sent: number; skipped: string | null }> {
   if (!welcomeConfigured() && !elysiumGrantsReady()) return { recovered: 0, sent: 0, skipped: "no welcome key set" };
-  const recovered = (welcomeConfigured() ? await recoverSent() : 0) + (await recoverElysiumGrants(db()));
+  const recovered =
+    (welcomeConfigured() ? await recoverSent() : 0) + (await recoverElysiumGrants(db())) + (await recoverFaucetClaims(db()).catch(() => 0));
   const { data: s } = await db().from("platform_settings").select("signup_grant_enabled, signup_grant_since").eq("id", true).maybeSingle();
   if (!s?.signup_grant_enabled) return { recovered, sent: 0, skipped: "switched off" };
 

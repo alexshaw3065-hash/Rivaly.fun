@@ -253,6 +253,41 @@ export function SignupGrantForm({
   );
 }
 
+export function FaucetForm({
+  initial,
+  action,
+}: {
+  initial: { enabled: boolean; dollars: string; cooldownHours: string; dailyCapDollars: string };
+  action: (v: { enabled: boolean; dollars: string; cooldownHours: string; dailyCapDollars: string; reason: string }) => Promise<ActionResult>;
+}) {
+  const [enabled, setEnabled] = useState(initial.enabled);
+  const [dollars, setDollars] = useState(initial.dollars);
+  const [hours, setHours] = useState(initial.cooldownHours);
+  const [cap, setCap] = useState(initial.dailyCapDollars);
+  return (
+    <div className="flex flex-col gap-3 rounded-card bg-surface p-4 edge">
+      <label className="flex items-center gap-2 text-label text-foreground">
+        <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} /> Faucet open (/faucet)
+      </label>
+      <div className="grid grid-cols-3 gap-3">
+        <label className="text-caption text-secondary">
+          Per top-up ($)
+          <input value={dollars} onChange={(e) => setDollars(e.target.value)} className={`${input} mt-1`} inputMode="decimal" />
+        </label>
+        <label className="text-caption text-secondary">
+          Cooldown (hours)
+          <input value={hours} onChange={(e) => setHours(e.target.value)} className={`${input} mt-1`} inputMode="numeric" />
+        </label>
+        <label className="text-caption text-secondary">
+          Daily total cap ($)
+          <input value={cap} onChange={(e) => setCap(e.target.value)} className={`${input} mt-1`} inputMode="decimal" />
+        </label>
+      </div>
+      <ActionButton label="Save faucet" action={(reason) => action({ enabled, dollars, cooldownHours: hours, dailyCapDollars: cap, reason })} />
+    </div>
+  );
+}
+
 export function AddAdminForm({ action }: { action: (username: string, role: "admin" | "moderator" | "owner") => Promise<ActionResult> }) {
   const [username, setUsername] = useState("");
   const [role, setRole] = useState<"admin" | "moderator" | "owner">("moderator");

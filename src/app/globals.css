@@ -987,3 +987,52 @@ html[data-arena-tab]:not([data-arena-tab="feed"]) .arena-fab {
 [class*="focus-within:border-yes"]:focus-within {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--yes) 25%, transparent);
 }
+
+/* Faucet mascot (components/faucet/faucet-mascot.tsx). The token lives in the
+   mark's centre; giving one, it swells into a coin and is flicked up into the
+   balance, then a new spot grows back. Blinks now and then while idle. */
+.faucet-mascot .faucet-eye,
+.faucet-mascot .faucet-token,
+.faucet-mascot .faucet-token-regrow {
+  transform-box: view-box;
+}
+.faucet-token-mark {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .faucet-mascot:not(.is-giving) .faucet-eye {
+    animation: faucet-blink 5.4s infinite;
+  }
+  .faucet-mascot.is-giving .faucet-token {
+    animation: faucet-give 1000ms var(--ease-out) forwards;
+  }
+  .faucet-mascot.is-giving .faucet-token-mark {
+    animation: faucet-mark 1000ms linear forwards;
+  }
+  .faucet-mascot.is-giving .faucet-token-regrow {
+    animation: faucet-regrow 1000ms var(--ease-out) forwards;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .faucet-mascot.is-giving .faucet-token {
+    opacity: 0;
+  }
+}
+@keyframes faucet-blink {
+  0%, 93%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.12); }
+}
+@keyframes faucet-give {
+  0% { transform: translateY(0) scale(1); opacity: 1; }
+  32% { transform: translateY(0) scale(2.7); opacity: 1; }
+  44% { transform: translateY(4px) scale(2.6); opacity: 1; }
+  100% { transform: translateY(-150px) scale(1.4); opacity: 0; }
+}
+@keyframes faucet-mark {
+  0%, 22% { opacity: 0; }
+  34%, 100% { opacity: 1; }
+}
+@keyframes faucet-regrow {
+  0%, 72% { transform: scale(0); }
+  100% { transform: scale(1); }
+}

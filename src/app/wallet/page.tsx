@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { WalletActions } from "@/components/wallet-actions";
 import { WalletHistory } from "@/components/wallet/wallet-history";
 import { HostingEarnings } from "@/components/wallet/hosting-earnings";
@@ -23,6 +24,13 @@ export default async function WalletPage() {
   return (
     <main className="mx-auto max-w-4xl px-4 pb-12 pt-4 md:px-6 md:pt-12 lg:max-w-[688px]">
       <WalletActions />
+      {/* Testnet only — goes with the faucet before mainnet. */}
+      {me.elysium && (
+        <Link href="/faucet" className="press-row mt-4 flex items-center justify-between rounded-card bg-surface px-4 py-3 edge">
+          <span className="text-body text-foreground">Need test money?</span>
+          <span className="text-label text-secondary">Faucet →</span>
+        </Link>
+      )}
       <HostingEarnings />
       <div className="mt-10">
         <p className="text-title-3 font-display text-foreground">Transaction history</p>

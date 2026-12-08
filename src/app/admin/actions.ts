@@ -254,6 +254,26 @@ export async function updateSignupGrant(input: { enabled: boolean; dollars: stri
   return { ok: true, message: input.enabled ? `New accounts get $${(cents / 100).toFixed(2)}, up to $${(cap / 100).toFixed(2)} a day.` : "Sign-up grant off." };
 }
 
+export async function updateFaucet(input: { enabled: boolean; dollars: string; cooldownHours: string; dailyCapDollars: string; reason: string }): Promise<ActionResult> {
+  const me = await adminForAction("owner");
+  if ("error" in me) return fail(me.error);
+  if (needReason(input.reason)) return fail("Add a reason.");
+  const cents = Math.round(Number(input.dollars) * 100);
+  const hours = Number(input.cooldownHours);
+  const cap = Math.round(Number(input.dailyCapDollars) * 100);
+  if (!Number.isInteger(cents) || cents < 0 || cents > 10000) return fail("A top-up must be $0–$100.");
+  if (!Number.isInteger(hours) || hours < 1 || hours > 720) return fail("Cooldown must be 1–720 hours.");
+  if (!Number.isInteger(cap) || cap < 0) return fail("Enter a daily cap in dollars.");
+  const { data: before } = await db().from("platform_settings").select("faucet_enabled, faucet_cents, faucet_cooldown_hours, faucet_daily_cap_cents").eq("id", true).maybeSingle();
+  const after = { faucet_enabled: input.enabled, faucet_cents: cents, faucet_cooldown_hours: hours, faucet_daily_cap_cents: cap };
+  const { error } = await db().from("platform_settings").update({ ...after, updated_at: new Date().toISOString() }).eq("id", true);
+  if (error) return fail(error.message);
+  await recordAdminAction({ adminId: me.userId, via: me.via, action: "update_faucet", targetType: "setting", targetId: "faucet", reason: input.reason, before, after });
+  revalidatePath("/admin/settings");
+  revalidatePath("/faucet");
+  return { ok: true, message: input.enabled ? `Faucet on: $${(cents / 100).toFixed(2)} every ${hours}h, up to $${(cap / 100).toFixed(2)} a day.` : "Faucet off." };
+}
+
 // ── Money out: Rivaly's fees ─────────────────────────────────────────
 
 export async function withdrawRivalyFees(reason: string): Promise<ActionResult> {
