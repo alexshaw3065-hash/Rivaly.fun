@@ -99,12 +99,10 @@ export function elysiumRoomOf(intent: Pick<IntentLike, "kind" | "room_id" | "pay
 const stakeKey = (intentId: string) => `stake:${intentId}`;
 const refundKey = (intentId: string) => `stake_refund:${intentId}`;
 
-// How close to kick-off (the room's on-chain lock) a stake may still go in.
-// Sending stops 90s before: a stake that lands and then can't be recorded is
-// refunded with time to spare (refunds are refused from 30s before lock).
-// Preparing stops 150s before, so there's a minute to sign what was prepared.
-export const SEND_CUTOFF_SECONDS = 90;
-export const PREPARE_CUTOFF_SECONDS = 150;
+// Stakes close when they do on Solana (actions.ts, a minute before kick-off;
+// the contract refuses any after its lock). A stake that lands and then can't
+// be recorded is refunded until 30s before lock; after that a join is paid by
+// settlement and a new room's stake is returned by returnUnrecordedRooms.
 const REFUND_CUTOFF_SECONDS = 30;
 
 // ── Terms ─────────────────────────────────────────────────────────────────
@@ -165,7 +163,6 @@ export async function walletCents(wallet: Address): Promise<number> {
 
 /** What the intent stores and what the browser gets to sign. */
 export async function prepareElysium(wallet: Address, terms: RoomTerms) {
-  if (terms.lockAt - Date.now() / 1000 < PREPARE_CUTOFF_SECONDS) throw new StakeError("stakes are locked");
   const draft = await draftStake(chainReader(), cfg(), wallet, terms);
   const json = draftToJson(draft);
   return {
@@ -218,7 +215,6 @@ export async function submitElysium(admin: Admin, userId: string, intent: Intent
     return fail(admin, intent.id, "Couldn't send the stake — try again.");
   }
   if (Number(draft.transfer.deadline) <= Date.now() / 1000) return fail(admin, intent.id, "That stake expired — tap again to retry.");
-  if (draft.terms.lockAt - Date.now() / 1000 < SEND_CUTOFF_SECONDS) return fail(admin, intent.id, DB_ERRORS.stakes_closed);
 
   const msgs = stakeMessages(draft);
   const sigOk =

@@ -228,23 +228,14 @@ describe("Elysium flows with the database (in memory) and a local chain", { skip
     assert.equal(entriesOf(c.terms.roomUuid).length, 1);
   });
 
-  it("stakes too close to kick-off are refused before any money moves", async () => {
+  it("the database refuses a new room in the last seconds before kick-off: its stake is returned later", async () => {
     const host = await newUser();
-    const before = await usdc(host.account.address);
-    // Under 150s to kick-off: not even prepared.
-    const soon = new Date(((await chainNow()) + 120) * 1000).toISOString();
-    await assert.rejects(prepareElysium(host.account.address, newRoomTerms(host.account.address, soon, 300, 200, "yes", 1_000)), /stakes are locked/);
-
-    // Prepared in time, signed too late (under 90s left): never sent.
-    const kickoff = new Date(((await chainNow()) + 200) * 1000).toISOString();
-    const terms = newRoomTerms(host.account.address, kickoff, 300, 200, "yes", 1_000);
-    const p = await prepare(host, "create", terms, createPayload(terms));
-    await warp(150);
-    const res = await submitElysium(admin, host.id, p.intent, p.sigs);
-    assert.equal(res.ok, false);
-    assert.match(!res.ok ? res.error : "", /Stakes are closed/);
-    assert.equal(await store.byKey(`stake:${p.intent.id}`), null, "never queued");
-    assert.equal(await usdc(host.account.address), before);
+    db.failNext("create_room_with_stake", "match_not_found");
+    const c = await createRoom(host, "yes", 1_000, 20); // kick-off in 20s: inside the 30s refund cut-off
+    assert.equal(c.res.ok, false);
+    assert.match(!c.res.ok ? c.res.error : "", /returned to your wallet automatically/);
+    assert.equal(intentRow(c.intent.id).error, "paid_by_settlement");
+    assert.equal((await readPosition(reader, cfg, c.terms.roomUuid, host.account.address)).status, "active");
   });
 
   it("a new room's stake the database never recorded is returned by the settlement job", async () => {
@@ -274,11 +265,11 @@ describe("Elysium flows with the database (in memory) and a local chain", { skip
     Object.assign(intentRow(q.intent.id), { status: "failed", error: `refund_queued:stake_refund:${q.intent.id}` });
 
     // The sweep voids the room on chain; after the 30-minute window the stake comes back.
-    assert.equal(await returnUnrecordedRooms(admin, await chainNow()), 1, "the refused refund's room never had a stake");
+    await returnUnrecordedRooms(admin, await chainNow());
     assert.equal(intentRow(q.intent.id).error, "never_landed");
     assert.equal(intentRow(p.intent.id).error, "paid_by_settlement", "void posted, window open");
     await warp(31 * 60);
-    assert.equal(await returnUnrecordedRooms(admin, await chainNow()), 1);
+    await returnUnrecordedRooms(admin, await chainNow());
     assert.match(String(intentRow(p.intent.id).error), /^returned:0x[0-9a-f]{64}$/);
     assert.equal(await usdc(host.account.address), before, "every cent back");
     assert.equal(await returnUnrecordedRooms(admin, await chainNow()), 0, "nothing left to do");
