@@ -209,6 +209,7 @@ function ElysiumWalletProvisioner() {
   const currentUser = useCurrentUser();
   const refreshUser = useRefreshUser();
   const refreshAuth = useRefreshAuth();
+  const router = useRouter();
   const { createWalletAccount, dynamicWaasIsEnabled } = useDynamicWaas();
   const triedFor = useRef<string | null>(null);
   const hasEvm =
@@ -236,9 +237,11 @@ function ElysiumWalletProvisioner() {
           return;
         }
       }
-      await syncEvmWalletAddress(getAuthToken()).catch(() => undefined);
+      const saved = await syncEvmWalletAddress(getAuthToken()).catch(() => null);
+      // Just saved: reload the account so its Elysium balance shows.
+      if (saved?.filled) router.refresh();
     })();
-  }, [sdkHasLoaded, loggedIn, userId, walletsLoaded, hasEvm, dynamicWaasIsEnabled, createWalletAccount, refreshUser, refreshAuth]);
+  }, [sdkHasLoaded, loggedIn, userId, walletsLoaded, hasEvm, dynamicWaasIsEnabled, createWalletAccount, refreshUser, refreshAuth, router]);
 
   return null;
 }

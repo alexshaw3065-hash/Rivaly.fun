@@ -18,6 +18,14 @@ export type UserWallet = BridgeWallet;
 export interface WalletState {
   /** This account has a saved wallet address (balance can be read). */
   isReal: boolean;
+  /**
+   * Where this account's money is: "elysium" when the Elysium switch covers it
+   * (Phase 5: admins while testing), else "solana". The balance below is that
+   * chain's. `address` stays the Solana wallet (it still signs in and signs
+   * Solana stakes); `balanceAddress` is the wallet the balance belongs to.
+   */
+  chain: "solana" | "elysium";
+  balanceAddress: string | null;
   /** The user's own Solana address — the deposit/receive address. */
   address: string | null;
   usdcBalance: number;
@@ -51,10 +59,19 @@ export interface WalletState {
 
 const WalletContext = createContext<WalletState | null>(null);
 
+// Elysium balances are re-read this often while the app is visible.
+const ELYSIUM_POLL_MS = 6_000;
+
 // Through our server (/api/wallet/balance → Helius, key never in the
 // browser); straight to the public RPC if that's unreachable, so a balance
 // always comes back one way or the other.
 async function readBalances(address: string): Promise<{ usdc: number; sol: number }> {
+  if (address.startsWith("0x")) {
+    // Elysium: only through our server (it holds the chain settings).
+    const res = await fetch(`/api/wallet/balance?address=${encodeURIComponent(address)}`, { cache: "no-store" });
+    if (!res.ok) throw new Error("balance unavailable");
+    return (await res.json()) as { usdc: number; sol: number };
+  }
   try {
     const res = await fetch(`/api/wallet/balance?address=${encodeURIComponent(address)}`, { cache: "no-store" });
     if (res.ok) return (await res.json()) as { usdc: number; sol: number };
@@ -80,6 +97,10 @@ async function readBalances(address: string): Promise<{ usdc: number; sol: numbe
 export function WalletProvider({ children }: { children: React.ReactNode }) {
   const profile = useCurrentUser();
   const address = profile?.dynamicWalletAddress ?? null;
+  const chain: WalletState["chain"] = profile?.elysium ? "elysium" : "solana";
+  // The wallet whose balance is shown. An Elysium account whose wallet is
+  // still being created has none yet (the balance reads "checking…").
+  const balanceAddress = chain === "elysium" ? (profile?.evmWalletAddress ?? null) : address;
   const dyn = useDynamicState();
   const wallets = dyn.wallets;
   const sdkHasLoaded = dyn.load === "ready";
@@ -192,7 +213,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   // someone else — no reload) can never show the previous account's money,
   // and a slow read for the old wallet landing late is simply ignored.
   const [read, setRead] = useState<{ owner: string; usdc: number; sol: number } | null>(null);
-  const current = read && read.owner === address ? read : null;
+  const current = read && read.owner === balanceAddress ? read : null;
   const usdcBalance = current?.usdc ?? 0;
   const solBalance = current?.sol ?? 0;
   const hasLoaded = current !== null;
@@ -206,14 +227,14 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
 
   const retryTimer = useRef<number | undefined>(undefined);
   // The address the page is on right now — a read for any other wallet is dropped.
-  const liveAddress = useRef(address);
+  const liveAddress = useRef(balanceAddress);
   useEffect(() => {
-    liveAddress.current = address;
+    liveAddress.current = balanceAddress;
     window.clearTimeout(retryTimer.current);
-  }, [address]);
+  }, [balanceAddress]);
   const load = useCallback(async () => {
-    if (!address) return;
-    const owner = address;
+    if (!balanceAddress) return;
+    const owner = balanceAddress;
     // Keep this wallet's last known-good value on failure — a stale-but-real
     // number beats a zero that never happened — and retry a few times with
     // backoff so a blip on the first read doesn't leave "—" up until the next
@@ -228,26 +249,34 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       }
     }
     await attemptRead(0);
-  }, [address]);
+  }, [balanceAddress]);
   useEffect(() => () => window.clearTimeout(retryTimer.current), []);
 
   useEffect(() => {
-    if (!address) return;
+    if (!balanceAddress) return;
     // One read on mount / when the address first becomes known.
     void load();
-  }, [address, load]);
+  }, [balanceAddress, load]);
 
   // Live watch: subscribe to the wallet (and its USDC account) over the RPC
   // websocket, so any deposit, withdrawal, stake or payout shows up about a
   // second after it lands — including money sent from outside Rivaly.
+  // Elysium has no such subscription here: a light re-read every few seconds
+  // while the tab is visible does the same job.
   useEffect(() => {
-    if (!address) return;
-    return watchWallet(address, () => void load());
-  }, [address, load]);
+    if (!balanceAddress) return;
+    if (chain === "elysium") {
+      const id = window.setInterval(() => {
+        if (document.visibilityState === "visible") void load();
+      }, ELYSIUM_POLL_MS);
+      return () => window.clearInterval(id);
+    }
+    return watchWallet(balanceAddress, () => void load());
+  }, [balanceAddress, chain, load]);
 
   // Backstop for a dropped websocket: re-read when the tab regains focus.
   useEffect(() => {
-    if (!address) return;
+    if (!balanceAddress) return;
     const onWake = () => {
       if (document.visibilityState === "visible") void load();
     };
@@ -257,12 +286,12 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       window.removeEventListener("focus", onWake);
       document.removeEventListener("visibilitychange", onWake);
     };
-  }, [address, load]);
+  }, [balanceAddress, load]);
 
   // Defined outside the memo below on purpose: as an inline arrow inside it,
   // refresh got a new identity on every balance change, and consumers keying
   // an effect on it (the deposit sheet's poll) would tear down and restart
-  // that effect each time. This way its identity only changes with `address`.
+  // that effect each time. This way its identity only changes with the address.
   const refresh = useCallback(() => void load(), [load]);
 
   const connectedAddress = dynamicSolAddress;
@@ -308,7 +337,9 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo<WalletState>(
     () => ({
-      isReal: address !== null,
+      isReal: balanceAddress !== null,
+      chain,
+      balanceAddress,
       address,
       usdcBalance,
       solBalance,
@@ -319,7 +350,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       reconnect,
       refresh,
     }),
-    [address, usdcBalance, solBalance, hasLoaded, signingWallet, status, connectedAddress, reconnect, refresh],
+    [chain, balanceAddress, address, usdcBalance, solBalance, hasLoaded, signingWallet, status, connectedAddress, reconnect, refresh],
   );
 
   return <WalletContext.Provider value={value}>{children}</WalletContext.Provider>;

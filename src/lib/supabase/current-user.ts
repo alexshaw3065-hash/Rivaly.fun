@@ -1,5 +1,8 @@
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { chainConfig } from "@/lib/chain/config";
+import { elysiumCoversUser } from "@/lib/chain/switch";
 import type { Profile } from "@/lib/types";
 
 // The database row shape (snake_case) vs. the app's Profile type
@@ -63,13 +66,21 @@ export const getCurrentProfile = cache(async function getCurrentProfile(): Promi
 
   const { data } = await supabase
     .from("profiles")
-    .select(`${PROFILE_COLUMNS}, username_is_placeholder`)
+    .select(`${PROFILE_COLUMNS}, username_is_placeholder, evm_wallet_address`)
     .eq("id", user.id)
     .single();
   if (!data) return null;
 
-  const row = data as ProfileRow & { username_is_placeholder: boolean | null };
-  return { ...mapProfileRow(row), usernameIsPlaceholder: row.username_is_placeholder === true };
+  const row = data as ProfileRow & { username_is_placeholder: boolean | null; evm_wallet_address: string | null };
+  // Whose money is on Elysium: decided here, by the same switch as stakes. No
+  // chain settings on this deployment means nobody (and no extra query).
+  const elysium = chainConfig() ? await elysiumCoversUser(createAdminClient(), user.id).catch(() => false) : false;
+  return {
+    ...mapProfileRow(row),
+    usernameIsPlaceholder: row.username_is_placeholder === true,
+    elysium,
+    evmWalletAddress: row.evm_wallet_address ?? null,
+  };
 });
 
 export { PROFILE_COLUMNS };

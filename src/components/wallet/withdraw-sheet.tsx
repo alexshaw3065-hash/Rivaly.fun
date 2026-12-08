@@ -51,7 +51,10 @@ export function WithdrawSheet({
   onClose: () => void;
   onSuccess: () => void;
 }) {
-  const { signingWallet, usdcBalance, solBalance, hasLoaded, status } = useWallet();
+  const { signingWallet, usdcBalance, solBalance, hasLoaded, status, chain } = useWallet();
+  // Elysium accounts withdraw without gas through Rivaly (Phase 5, step 5f);
+  // until that's built this sheet never sends from them.
+  const elysium = chain === "elysium";
   const [toAddress, setToAddress] = useState("");
   const [amount, setAmount] = useState("");
   const [sending, setSending] = useState(false);
@@ -59,8 +62,9 @@ export function WithdrawSheet({
   const [signature, setSignature] = useState<string | null>(null);
 
   const amountNum = parseFloat(amount);
-  const needsSol = hasLoaded && solBalance < MIN_SOL_FOR_WITHDRAWAL;
+  const needsSol = !elysium && hasLoaded && solBalance < MIN_SOL_FOR_WITHDRAWAL;
   const canSubmit =
+    !elysium &&
     !!signingWallet &&
     hasLoaded &&
     SOLANA_ADDRESS_RE.test(toAddress) &&
@@ -153,6 +157,7 @@ export function WithdrawSheet({
             </p>
           </div>
 
+          {elysium && <p className="text-caption text-secondary">Withdrawals for this wallet are coming in the next update.</p>}
           {needsSol && (
             <p className="text-caption text-secondary">
               Solana charges a small network fee in SOL, and this wallet has none yet — send a little

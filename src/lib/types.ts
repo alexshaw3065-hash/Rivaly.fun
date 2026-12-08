@@ -49,6 +49,10 @@ export interface Profile {
   ringColor?: string | null;
   /** Own profile only: still on the generated sign-up name, not yet claimed. */
   usernameIsPlaceholder?: boolean;
+  /** Own profile only: the Elysium switch covers this account (its money is on Elysium). */
+  elysium?: boolean;
+  /** Own profile only: the account's Elysium (EVM) wallet, once saved (Phase 5, step 5b). */
+  evmWalletAddress?: string | null;
 }
 
 export type MatchStatus = "scheduled" | "live" | "finished" | "postponed" | "cancelled";
