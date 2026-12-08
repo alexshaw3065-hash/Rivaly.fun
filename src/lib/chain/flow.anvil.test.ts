@@ -459,4 +459,106 @@ describe("Elysium flows with the database (in memory) and a local chain", { skip
     await recoverElysiumClaims(admin);
     assert.equal(claim.status, "failed", "released back to claimable");
   });
+
+  // ── Phase 6: breaking it on purpose ──────────────────────────────────────
+
+  /** A settled-ready room: host YES 30, rival NO 10, past kick-off, result posted, window passed. */
+  async function roomReadyToPay() {
+    const host = await newUser();
+    const rival = await newUser();
+    const c = await createRoom(host, "yes", 3_000);
+    assert.ok(c.res.ok);
+    const roomId = c.terms.roomUuid;
+    assert.ok((await join(rival, roomId, "no", 1_000)).res.ok);
+    const room = { id: roomId, creator_id: host.id };
+    await warp(3_700);
+    assert.equal(await payElysiumRoom(admin, room, "yes", Date.now()), "paying");
+    await warp(31 * 60);
+    return { host, rival, room, roomId };
+  }
+
+  it("two settlement runs at once pay every winner exactly once", async () => {
+    const { host, rival, room, roomId } = await roomReadyToPay();
+    const before = await usdc(host.account.address);
+    const runs = await Promise.all([payElysiumRoom(admin, room, "yes", Date.now()), payElysiumRoom(admin, room, "yes", Date.now())]);
+    // At least one finishes; the other may still see it in flight. A third run settles whatever's left.
+    if (!runs.includes("settled")) assert.equal(await payElysiumRoom(admin, room, "yes", Date.now()), "settled");
+    assert.equal(await payElysiumRoom(admin, room, "yes", Date.now()), "settled");
+    // profit 1000 → 3% + 2% = 50 in fees; the host gets 3000 + 950.
+    assert.equal(await usdc(host.account.address), before + 3_950);
+    assert.equal(await usdc(rival.account.address) < 1_000_00, true);
+    assert.equal(db.rows("room_fees").filter((f) => f.room_id === roomId).length, 2, "fees recorded once");
+    assert.ok((await contractBooks()).solvent);
+  });
+
+  it("the server dies after a payout is mined but before it's recorded: the next run records it and pays nobody twice", async () => {
+    const { host, room, roomId } = await roomReadyToPay();
+    const before = await usdc(host.account.address);
+    // Every queue write that would record a confirmation fails once: the network or database dropping at the worst moment.
+    let failures = 0;
+    const flaky = Object.create(store) as typeof store;
+    flaky.update = async (id, at, patch) => {
+      if (patch.status === "confirmed" && failures < 5) {
+        failures++;
+        throw new Error("connection reset");
+      }
+      return store.update(id, at, patch);
+    };
+    setQueueStoreForTests(flaky);
+    try {
+      await payElysiumRoom(admin, room, "yes", Date.now()).catch(() => "crashed");
+    } finally {
+      setQueueStoreForTests(store);
+    }
+    assert.ok(failures > 0, "the failure really happened");
+    // The settle cron runs again.
+    let state = await payElysiumRoom(admin, room, "yes", Date.now());
+    if (state !== "settled") state = await payElysiumRoom(admin, room, "yes", Date.now());
+    assert.equal(state, "settled");
+    assert.equal(await usdc(host.account.address), before + 3_950, "paid exactly once");
+    assert.equal(db.rows("room_fees").filter((f) => f.room_id === roomId).length, 2);
+    assert.ok((await contractBooks()).solvent);
+  });
+
+  it("the relayer runs out of gas: the stake waits (nothing lost, nothing taken twice) and goes through once it's topped up", async () => {
+    const relayer = privateKeyToAccount(relayerKey).address;
+    const gas = await reader.getBalance({ address: relayer });
+    const host = await newUser();
+    const before = await usdc(host.account.address);
+    await test.setBalance({ address: relayer, value: BigInt(0) });
+    let first: Awaited<ReturnType<typeof createRoom>>;
+    try {
+      first = await createRoom(host, "yes", 1_000);
+      // Honest answer: it's written down and waiting, not failed and not done.
+      assert.equal(first.res.ok, false);
+      assert.equal(!first.res.ok && first.res.pending, true);
+      assert.equal(await usdc(host.account.address), before, "nothing left the wallet yet");
+      assert.equal(db.rows("rooms").some((r) => r.id === first.terms.roomUuid), false, "no room yet");
+    } finally {
+      await test.setBalance({ address: relayer, value: gas });
+    }
+    // Topped up: the next stake goes straight through, and the waiting one is delivered with it.
+    const again = await createRoom(host, "yes", 1_000);
+    assert.ok(again.res.ok, JSON.stringify(again.res));
+    const waiting = await store.byKey(`stake:${first.intent.id}`);
+    assert.equal(waiting?.status, "confirmed");
+    // The settle cron finishes the waiting stake: its room is written.
+    await warp(4 * 60);
+    await recoverElysiumStakes(admin);
+    assert.equal(db.rows("rooms").some((r) => r.id === first.terms.roomUuid), true);
+    assert.equal(await usdc(host.account.address), before - 2_000, "each stake taken exactly once");
+  });
+
+  it("a stake signed too long ago is refused when it finally arrives, and nothing is taken", async () => {
+    const host = await newUser();
+    const before = await usdc(host.account.address);
+    const kickoff = new Date(((await chainNow()) + 3 * 3_600) * 1000).toISOString();
+    const terms = newRoomTerms(host.account.address, kickoff, 300, 200, "yes", 1_000);
+    const p = await prepare(host, "create", terms, createPayload(terms));
+    await warp(11 * 60); // the signature is good for 10 minutes
+    const res = await submitElysium(admin, host.id, p.intent, p.sigs);
+    assert.equal(res.ok, false);
+    assert.equal(await usdc(host.account.address), before);
+    assert.equal(db.rows("rooms").some((r) => r.id === terms.roomUuid), false);
+  });
 });

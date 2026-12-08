@@ -187,6 +187,16 @@ async function receiptOf(deps: QueueDeps, hash: string) {
   }
 }
 
+/** Whether the node has seen this transaction (pending or mined). */
+async function knownToNode(deps: QueueDeps, hash: string): Promise<boolean> {
+  try {
+    await deps.reader.getTransaction({ hash: hash as Hex });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function fees(deps: QueueDeps) {
   const f = await deps.reader.estimateFeesPerGas();
   return { maxFeePerGas: f.maxFeePerGas, maxPriorityFeePerGas: f.maxPriorityFeePerGas };
@@ -334,6 +344,25 @@ async function checkSent(deps: QueueDeps, row: TxRow) {
       updated_at: nowIso(deps),
     });
     return;
+  }
+
+  // The network refused it when it was sent (e.g. the sender had no gas) and
+  // still doesn't have it: deliver the same transaction again now rather than
+  // after the stuck wait. Same nonce, same fees, so the same hash: it can
+  // only ever land once. If the fees are stale now, the stuck path below bumps them.
+  if (row.last_error && !(await knownToNode(deps, row.tx_hash!))) {
+    try {
+      const gas = BigInt(row.gas_limit ?? "21000");
+      const fee = { maxFeePerGas: BigInt(row.max_fee_per_gas ?? "0"), maxPriorityFeePerGas: BigInt(row.max_priority_fee_per_gas ?? "0") };
+      const { serialized, hash } = await signAndHash(deps, row, row.nonce!, gas, fee);
+      if (hash === row.tx_hash) {
+        const failed = await broadcast(deps, serialized);
+        await deps.store.update(row.id, row.updated_at, { last_error: failed, updated_at: nowIso(deps) });
+        return;
+      }
+    } catch {
+      // Fall through to the stuck path.
+    }
   }
 
   const waited = (deps.now ?? Date.now)() - Date.parse(row.sent_at ?? row.updated_at);
