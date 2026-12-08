@@ -202,6 +202,14 @@ const ERROR_MESSAGES: Record<string, string> = {
 // token, never from here). Solana wallets are untouched; everyone else gets
 // nothing new. Tried once per account per page load; a failure is retried on
 // the next load, and the save is a no-op once the address is on the account.
+//
+// Dynamic's own "create on sign up" also makes the EVM wallet at sign-in (it
+// has to stay on: it makes everyone's Solana wallet too). Creating ours at the
+// same moment races it, and the loser shows Dynamic's "Let's try that again"
+// screen, which reloads the page when closed. So we give Dynamic's a head
+// start and only create one ourselves if none has appeared by then.
+const DYNAMIC_HEAD_START_MS = 15_000;
+
 function ElysiumWalletProvisioner() {
   const { sdkHasLoaded, user } = useDynamicContext();
   const loggedIn = useIsLoggedIn();
@@ -218,6 +226,11 @@ function ElysiumWalletProvisioner() {
   // Every account has its Solana wallet; none listed yet means the list is still loading.
   const walletsLoaded = wallets.length > 0;
   const userId = currentUser?.id ?? null;
+  // Read by the wait below, which outlives the render it started in.
+  const hasEvmNow = useRef(hasEvm);
+  useEffect(() => {
+    hasEvmNow.current = hasEvm;
+  }, [hasEvm]);
 
   useEffect(() => {
     if (!sdkHasLoaded || !loggedIn || !userId || !walletsLoaded) return;
@@ -228,7 +241,10 @@ function ElysiumWalletProvisioner() {
       if (!hasEvm) {
         if (!(await elysiumWalletWanted().catch(() => false))) return;
         try {
-          await createWalletAccount([ChainEnum.Evm]);
+          const deadline = Date.now() + DYNAMIC_HEAD_START_MS;
+          while (!hasEvmNow.current && Date.now() < deadline) await new Promise((r) => setTimeout(r, 500));
+          // Still none: Dynamic didn't make one, so we do.
+          if (!hasEvmNow.current) await createWalletAccount([ChainEnum.Evm]);
           // A fresh sign-in token that lists the new wallet, for the server to read.
           await refreshUser();
           await refreshAuth();
