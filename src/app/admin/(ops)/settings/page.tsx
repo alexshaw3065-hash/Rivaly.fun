@@ -4,6 +4,8 @@ import { PageHeader, Section, Tabs, when } from "@/components/admin/ui";
 import { AddAdminForm, FeesForm, FlagSwitch, LimitsForm, SignupGrantForm, SmallAction } from "@/components/admin/admin-forms";
 import { addAdmin, removeAdmin, setFeatureFlag, updateFees, updateLimits, updateSignupGrant } from "@/app/admin/actions";
 import { welcomeWalletStatus } from "@/lib/grants/signup";
+import { elysiumWelcomeStatus } from "@/lib/grants/signup-elysium";
+import { chainConfig } from "@/lib/chain/config";
 
 // The controls: fees (owner), limits, feature flags (real switches the app
 // enforces), and who can use this area. Every change asks for a reason and
@@ -77,7 +79,12 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     );
   }
 
-  const [welcome, grantsToday] = await Promise.all([welcomeWalletStatus().catch(() => null), sentToday()]);
+  const elysiumOn = chainConfig() !== null;
+  const [welcome, grantsToday, elysiumWelcome] = await Promise.all([
+    welcomeWalletStatus().catch(() => null),
+    sentToday(),
+    elysiumOn ? elysiumWelcomeStatus().catch(() => null) : Promise.resolve(null),
+  ]);
   const { data: s } = await admin.from("platform_settings").select("fees_enabled, rivaly_fee_bps, host_fee_bps, fee_wallet, max_stake_cents, signup_grant_enabled, signup_grant_cents, signup_grant_daily_cap_cents, updated_at").eq("id", true).maybeSingle();
   return (
     <div>
@@ -109,6 +116,17 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <p className="mb-3 text-caption text-secondary">
               Welcome wallet {welcome.address.slice(0, 4)}…{welcome.address.slice(-4)}: ${(welcome.usdcCents / 100).toFixed(2)} USDC · {welcome.sol.toFixed(3)} SOL
               {grantsToday !== null && ` · $${(grantsToday / 100).toFixed(2)} sent today`}
+            </p>
+          )}
+          {/* Accounts the Elysium switch covers get theirs from this wallet instead (ELYSIUM_WELCOME_KEY). */}
+          {elysiumOn && !elysiumWelcome && (
+            <p className="mb-3 text-caption text-danger-red">ELYSIUM_WELCOME_KEY isn&apos;t set, so Elysium accounts get no grant yet.</p>
+          )}
+          {elysiumWelcome && (
+            <p className="mb-3 text-caption text-secondary">
+              Elysium welcome wallet {elysiumWelcome.address.slice(0, 6)}…{elysiumWelcome.address.slice(-4)}: $
+              {(elysiumWelcome.usdcCents / 100).toFixed(2)} test USDC · {elysiumWelcome.hype.toFixed(4)} HYPE
+              {(elysiumWelcome.usdcCents < 2_000 || elysiumWelcome.hype < 0.005) && <span className="text-danger-red"> · running low, top it up</span>}
             </p>
           )}
           {atLeast(me.role, "owner") ? (
