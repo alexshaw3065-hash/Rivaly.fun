@@ -4,14 +4,20 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   DynamicContextProvider,
+  FilterChain,
   getAuthToken,
   useDynamicContext,
+  useDynamicWaas,
   useIsLoggedIn,
   useRefreshAuth,
   useRefreshUser,
   useUserWallets,
 } from "@dynamic-labs/sdk-react-core";
+import { ChainEnum } from "@dynamic-labs/sdk-api-core";
 import { SolanaWalletConnectors, isSolanaWallet } from "@dynamic-labs/solana";
+import { EthereumWalletConnectors, isEthereumWallet } from "@dynamic-labs/ethereum";
+import { elysium, elysiumTestnet } from "@/lib/chain/config";
+import { elysiumWalletWanted } from "@/app/auth/elysium-wallet-action";
 import { publishDynamic, type BridgeWallet } from "@/lib/wallet/dynamic-bridge";
 import { createClient } from "@/lib/supabase/client";
 import { bridgeDynamicSession } from "@/app/auth/dynamic-actions";
@@ -67,8 +73,27 @@ const SolanaConnectorsWithoutLedgerStep = (props: unknown): ConnectorClass[] =>
   });
 
 // Stable reference across renders — see the memoization note below on why
-// this matters.
-const walletConnectors = [SolanaConnectorsWithoutLedgerStep];
+// this matters. The EVM connectors are here for the Elysium embedded wallet
+// only: sign-in still offers Solana wallets alone (walletsFilter below), so
+// nobody can open an account with a MetaMask-style wallet.
+const walletConnectors = [SolanaConnectorsWithoutLedgerStep, EthereumWalletConnectors];
+const walletsFilter = FilterChain("SOL");
+
+// Elysium isn't in Dynamic's network list, so it's added here: testnet unless
+// NEXT_PUBLIC_ELYSIUM_CHAIN_ID names mainnet.
+const ELYSIUM = Number(process.env.NEXT_PUBLIC_ELYSIUM_CHAIN_ID) === elysium.id ? elysium : elysiumTestnet;
+const evmNetworks = [
+  {
+    chainId: ELYSIUM.id,
+    networkId: ELYSIUM.id,
+    name: ELYSIUM.name,
+    vanityName: ELYSIUM.name,
+    iconUrls: [siteUrl("/icon.svg")],
+    nativeCurrency: { ...ELYSIUM.nativeCurrency },
+    rpcUrls: [...ELYSIUM.rpcUrls.default.http],
+    blockExplorerUrls: ELYSIUM.blockExplorers ? [ELYSIUM.blockExplorers.default.url] : [],
+  },
+];
 
 // Covers the case onAuthSuccess alone can't: Dynamic already considers
 // this browser authenticated (a previous attempt got past Dynamic but
@@ -133,6 +158,7 @@ function DynamicPublisher() {
         return {
           address: w.address,
           isSolana: isSolanaWallet(w),
+          isEvm: isEthereumWallet(w),
           getSigner: () => wallet.getSigner(),
           sendBalance: (args) => wallet.sendBalance(args),
         };
@@ -162,6 +188,41 @@ const ERROR_MESSAGES: Record<string, string> = {
   missing_code: "That sign-in link was incomplete — try again.",
   auth_failed: "That sign-in link expired or was already used — try again.",
 };
+
+// The Elysium wallet, created in the background (no prompt) for accounts the
+// Elysium switch covers, the first time they're signed in without one.
+// Solana wallets are untouched; everyone else gets nothing new. Tried once per
+// account per page load; a failure is retried on the next load.
+function ElysiumWalletProvisioner() {
+  const { sdkHasLoaded, user } = useDynamicContext();
+  const loggedIn = useIsLoggedIn();
+  const wallets = useUserWallets();
+  const currentUser = useCurrentUser();
+  const refreshUser = useRefreshUser();
+  const { createWalletAccount, dynamicWaasIsEnabled } = useDynamicWaas();
+  const triedFor = useRef<string | null>(null);
+  const hasEvm =
+    wallets.some((w) => isEthereumWallet(w)) || (user?.verifiedCredentials ?? []).some((c) => c.chain === "eip155" && Boolean(c.address));
+  const userId = currentUser?.id ?? null;
+
+  useEffect(() => {
+    if (!sdkHasLoaded || !loggedIn || !userId || hasEvm || !dynamicWaasIsEnabled) return;
+    if (triedFor.current === userId) return;
+    triedFor.current = userId;
+    void (async () => {
+      if (!(await elysiumWalletWanted().catch(() => false))) return;
+      try {
+        await createWalletAccount([ChainEnum.Evm]);
+        // The new wallet goes on the verified sign-in token, where the server reads it.
+        await refreshUser();
+      } catch (e) {
+        console.warn("[wallet] couldn't create the Elysium wallet:", e instanceof Error ? e.message : e);
+      }
+    })();
+  }, [sdkHasLoaded, loggedIn, userId, hasEvm, dynamicWaasIsEnabled, createWalletAccount, refreshUser]);
+
+  return null;
+}
 
 // The actual sign-in/sign-up UI is Dynamic's own prebuilt modal, not a
 // custom-built one — it already covers Google, email OTP, and 150+ wallets
@@ -315,6 +376,8 @@ export function DynamicRuntime() {
     () => ({
       environmentId: environmentId ?? "",
       walletConnectors,
+      walletsFilter,
+      overrides: { evmNetworks },
       // The sign-in modal's consent line links these.
       termsOfServiceUrl: siteUrl("/terms"),
       privacyPolicyUrl: siteUrl("/privacy"),
@@ -333,6 +396,7 @@ export function DynamicRuntime() {
     <DynamicContextProvider settings={settings} theme={isLightTheme ? "light" : "dark"}>
       <DynamicPublisher />
       <DynamicAuthWatcher onAuthSuccess={handleAuthSuccess} />
+      <ElysiumWalletProvisioner />
       <AuthFlowTrigger onUrlError={setBridgeError} />
 
       {/* A dimmed overlay, not an opaque full-page takeover — same

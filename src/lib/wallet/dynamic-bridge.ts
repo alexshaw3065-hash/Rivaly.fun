@@ -14,6 +14,8 @@ import { useSyncExternalStore } from "react";
 export interface BridgeWallet {
   address: string;
   isSolana: boolean;
+  /** The Elysium (EVM) embedded wallet. Never used for Solana staking or withdrawing. */
+  isEvm: boolean;
   getSigner(): Promise<{ signTransaction(tx: unknown): Promise<{ serialize(opts: { requireAllSignatures: boolean; verifySignatures: boolean }): Uint8Array }> }>;
   sendBalance(args: { amount: string; toAddress: string; token?: { address: string; decimals: number } }): Promise<string | undefined>;
 }
