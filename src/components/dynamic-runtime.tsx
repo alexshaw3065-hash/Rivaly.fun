@@ -18,6 +18,7 @@ import { SolanaWalletConnectors, isSolanaWallet } from "@dynamic-labs/solana";
 import { EthereumWalletConnectors, isEthereumWallet } from "@dynamic-labs/ethereum";
 import { elysium, elysiumTestnet } from "@/lib/chain/config";
 import { elysiumWalletWanted } from "@/app/auth/elysium-wallet-action";
+import { syncEvmWalletAddress } from "@/app/auth/wallet-sync-action";
 import { publishDynamic, type BridgeWallet } from "@/lib/wallet/dynamic-bridge";
 import { createClient } from "@/lib/supabase/client";
 import { bridgeDynamicSession } from "@/app/auth/dynamic-actions";
@@ -190,36 +191,48 @@ const ERROR_MESSAGES: Record<string, string> = {
 };
 
 // The Elysium wallet, created in the background (no prompt) for accounts the
-// Elysium switch covers, the first time they're signed in without one.
-// Solana wallets are untouched; everyone else gets nothing new. Tried once per
-// account per page load; a failure is retried on the next load.
+// Elysium switch covers, the first time they're signed in without one, then
+// its address saved to the account (the server reads it from the verified
+// token, never from here). Solana wallets are untouched; everyone else gets
+// nothing new. Tried once per account per page load; a failure is retried on
+// the next load, and the save is a no-op once the address is on the account.
 function ElysiumWalletProvisioner() {
   const { sdkHasLoaded, user } = useDynamicContext();
   const loggedIn = useIsLoggedIn();
   const wallets = useUserWallets();
   const currentUser = useCurrentUser();
   const refreshUser = useRefreshUser();
+  const refreshAuth = useRefreshAuth();
   const { createWalletAccount, dynamicWaasIsEnabled } = useDynamicWaas();
   const triedFor = useRef<string | null>(null);
   const hasEvm =
-    wallets.some((w) => isEthereumWallet(w)) || (user?.verifiedCredentials ?? []).some((c) => c.chain === "eip155" && Boolean(c.address));
+    wallets.some((w) => isEthereumWallet(w)) ||
+    (user?.verifiedCredentials ?? []).some((c) => ["eip155", "evm"].includes(String(c.chain ?? "").toLowerCase()) && Boolean(c.address));
+  // Every account has its Solana wallet; none listed yet means the list is still loading.
+  const walletsLoaded = wallets.length > 0;
   const userId = currentUser?.id ?? null;
 
   useEffect(() => {
-    if (!sdkHasLoaded || !loggedIn || !userId || hasEvm || !dynamicWaasIsEnabled) return;
+    if (!sdkHasLoaded || !loggedIn || !userId || !walletsLoaded) return;
+    if (!hasEvm && !dynamicWaasIsEnabled) return;
     if (triedFor.current === userId) return;
     triedFor.current = userId;
     void (async () => {
-      if (!(await elysiumWalletWanted().catch(() => false))) return;
-      try {
-        await createWalletAccount([ChainEnum.Evm]);
-        // The new wallet goes on the verified sign-in token, where the server reads it.
-        await refreshUser();
-      } catch (e) {
-        console.warn("[wallet] couldn't create the Elysium wallet:", e instanceof Error ? e.message : e);
+      if (!hasEvm) {
+        if (!(await elysiumWalletWanted().catch(() => false))) return;
+        try {
+          await createWalletAccount([ChainEnum.Evm]);
+          // A fresh sign-in token that lists the new wallet, for the server to read.
+          await refreshUser();
+          await refreshAuth();
+        } catch (e) {
+          console.warn("[wallet] couldn't create the Elysium wallet:", e instanceof Error ? e.message : e);
+          return;
+        }
       }
+      await syncEvmWalletAddress(getAuthToken()).catch(() => undefined);
     })();
-  }, [sdkHasLoaded, loggedIn, userId, hasEvm, dynamicWaasIsEnabled, createWalletAccount, refreshUser]);
+  }, [sdkHasLoaded, loggedIn, userId, walletsLoaded, hasEvm, dynamicWaasIsEnabled, createWalletAccount, refreshUser, refreshAuth]);
 
   return null;
 }
