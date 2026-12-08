@@ -60,7 +60,7 @@ export interface StakeDraft {
   terms: StakeTerms;
   transfer: Permit2Transfer;
   /** Present on a user's first stake: the one-time permit letting Permit2 move their USDC. */
-  usdcPermit: { domain: TokenDomain; value: bigint; nonce: bigint; deadline: bigint } | null;
+  usdcPermit: UsdcPermitDraft | null;
 }
 
 export interface RoomTerms {
@@ -95,6 +95,33 @@ export async function tokenDomain(reader: PublicClient, cfg: ChainConfig): Promi
   return { name, version, chainId: Number(chainId), verifyingContract };
 }
 
+export type UsdcPermitDraft = { domain: TokenDomain; value: bigint; nonce: bigint; deadline: bigint };
+
+/**
+ * The one-time permit letting Permit2 move `owner`'s USDC, if Permit2 can't
+ * already move `amount`; null when it can. Shared by stakes and sends.
+ */
+export async function usdcPermitIfNeeded(
+  reader: PublicClient,
+  cfg: ChainConfig,
+  owner: Address,
+  amount: bigint,
+  deadline: bigint,
+): Promise<UsdcPermitDraft | null> {
+  const allowance = await reader.readContract({
+    address: cfg.usdc,
+    abi: testUsdcAbi,
+    functionName: "allowance",
+    args: [owner, PERMIT2_ADDRESS],
+  });
+  if (allowance >= amount) return null;
+  const [domain, nonce] = await Promise.all([
+    tokenDomain(reader, cfg),
+    reader.readContract({ address: cfg.usdc, abi: testUsdcAbi, functionName: "nonces", args: [owner] }),
+  ]);
+  return { domain, value: MAX_UINT256, nonce, deadline };
+}
+
 /** Reads what it needs from the chain and fixes every value the user will sign. */
 export async function draftStake(
   reader: PublicClient,
@@ -108,20 +135,7 @@ export async function draftStake(
   const amount = centsToUnits(t.amountCents);
   const deadline = BigInt(nowSeconds + SIGNATURE_TTL_SECONDS);
 
-  const allowance = await reader.readContract({
-    address: cfg.usdc,
-    abi: testUsdcAbi,
-    functionName: "allowance",
-    args: [staker, PERMIT2_ADDRESS],
-  });
-  let usdcPermit: StakeDraft["usdcPermit"] = null;
-  if (allowance < amount) {
-    const [domain, nonce] = await Promise.all([
-      tokenDomain(reader, cfg),
-      reader.readContract({ address: cfg.usdc, abi: testUsdcAbi, functionName: "nonces", args: [staker] }),
-    ]);
-    usdcPermit = { domain, value: MAX_UINT256, nonce, deadline };
-  }
+  const usdcPermit = await usdcPermitIfNeeded(reader, cfg, staker, amount, deadline);
 
   return {
     chainId: cfg.chain.id,

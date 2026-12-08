@@ -7,11 +7,20 @@ import { notifyWalletTransactionsChanged } from "@/lib/wallet/use-wallet-transac
 import { reconcileWalletTransactions } from "@/lib/wallet/reconcile";
 import { formatUsdc } from "@/lib/wallet/format";
 import { useWallet } from "@/lib/wallet/wallet-context";
+import { useDynamicState } from "@/lib/wallet/dynamic-bridge";
+import { signSendDraft } from "@/lib/chain/sends";
+import { elysium as elysiumMainnet, elysiumTestnet } from "@/lib/chain/config";
+import { prepareElysiumWithdraw, submitElysiumWithdraw } from "@/app/wallet/elysium-withdraw-actions";
 
 // Loose client-side sanity check (base58, right length) — not a substitute
 // for real validation, just a friendlier failure than waiting on the chain
 // to reject it. The transfer itself is the real gate.
 const SOLANA_ADDRESS_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+const EVM_ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
+
+const ELYSIUM_EXPLORER = (
+  Number(process.env.NEXT_PUBLIC_ELYSIUM_CHAIN_ID) === elysiumMainnet.id ? elysiumMainnet : elysiumTestnet
+).blockExplorers?.default.url;
 
 // Raw RPC/wallet errors are unreadable ("Attempt to debit an account but
 // found no record of a prior credit", "blockhash not found"). Money moving
@@ -51,23 +60,26 @@ export function WithdrawSheet({
   onClose: () => void;
   onSuccess: () => void;
 }) {
-  const { signingWallet, usdcBalance, solBalance, hasLoaded, status, chain } = useWallet();
-  // Elysium accounts withdraw without gas through Rivaly (Phase 5, step 5f);
-  // until that's built this sheet never sends from them.
+  const { signingWallet, usdcBalance, solBalance, hasLoaded, status, chain, balanceAddress } = useWallet();
+  // Elysium accounts withdraw without gas: their Elysium wallet signs, Rivaly's
+  // relayer sends it and pays the fee (elysium-withdraw-actions.ts). Signing
+  // only ever happens with the wallet whose balance is shown.
   const elysium = chain === "elysium";
+  const evmWallet = useDynamicState().wallets.find((w) => w.isEvm && w.address.toLowerCase() === balanceAddress?.toLowerCase()) ?? null;
   const [toAddress, setToAddress] = useState("");
   const [amount, setAmount] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [signature, setSignature] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const amountNum = parseFloat(amount);
   const needsSol = !elysium && hasLoaded && solBalance < MIN_SOL_FOR_WITHDRAWAL;
+  const walletReady = elysium ? !!evmWallet?.signTypedData && !!balanceAddress : !!signingWallet;
   const canSubmit =
-    !elysium &&
-    !!signingWallet &&
+    walletReady &&
     hasLoaded &&
-    SOLANA_ADDRESS_RE.test(toAddress) &&
+    (elysium ? EVM_ADDRESS_RE.test(toAddress) : SOLANA_ADDRESS_RE.test(toAddress)) &&
     amountNum > 0 &&
     amountNum <= usdcBalance &&
     !sending;
@@ -78,13 +90,46 @@ export function WithdrawSheet({
     setSending(false);
     setError(null);
     setSignature(null);
+    setNotice(null);
     onClose();
   }
 
+  async function submitElysium() {
+    if (!evmWallet?.signTypedData || !balanceAddress) return;
+    const amountCents = Math.round(amountNum * 100);
+    const prep = await prepareElysiumWithdraw(toAddress, amountCents);
+    if (!prep.ok) throw new Error(prep.error);
+    // The wallet signs only if the prepared send matches what was typed here.
+    const sigs = await signSendDraft(prep.draft, { to: toAddress, amountCents, signer: balanceAddress }, evmWallet.signTypedData);
+    const res = await submitElysiumWithdraw(prep.draft, sigs);
+    if (!res.ok) {
+      if (res.pending) {
+        setNotice(res.error);
+        onSuccess();
+        return;
+      }
+      throw new Error(res.error);
+    }
+    setSignature(res.txHash);
+    onSuccess();
+  }
+
   async function submit() {
-    if (!signingWallet || !canSubmit) return;
+    if (!canSubmit) return;
     setSending(true);
     setError(null);
+    setNotice(null);
+    if (elysium) {
+      try {
+        await submitElysium();
+      } catch (e) {
+        setError(readableError(e));
+      } finally {
+        setSending(false);
+      }
+      return;
+    }
+    if (!signingWallet) return;
     try {
       const sig = await signingWallet.sendBalance({
         amount,
@@ -116,14 +161,27 @@ export function WithdrawSheet({
       {signature ? (
         <div className="flex flex-col items-center gap-3 text-center">
           <p className="text-body text-foreground">Sent {formatUsdc(amountNum)} USDC.</p>
-          <a
-            href={explorerTxUrl(signature)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-body text-secondary underline hover:text-foreground"
-          >
-            View on Solana Explorer
-          </a>
+          {elysium ? (
+            ELYSIUM_EXPLORER && (
+              <a
+                href={`${ELYSIUM_EXPLORER}/tx/${signature}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-body text-secondary underline hover:text-foreground"
+              >
+                View on Elysium Explorer
+              </a>
+            )
+          ) : (
+            <a
+              href={explorerTxUrl(signature)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-body text-secondary underline hover:text-foreground"
+            >
+              View on Solana Explorer
+            </a>
+          )}
           <button
             onClick={handleClose}
             className="mt-2 rounded-control bg-foreground px-4 py-3 text-body font-medium text-background active:scale-[0.97]"
@@ -137,7 +195,7 @@ export function WithdrawSheet({
           <input
             value={toAddress}
             onChange={(e) => setToAddress(e.target.value.trim())}
-            placeholder="Destination Solana address"
+            placeholder={elysium ? "Destination Elysium address (0x…)" : "Destination Solana address"}
             className="w-full rounded-control border border-line bg-surface px-4 py-3 tabular-nums text-body text-foreground placeholder:text-secondary focus:border-line-strong focus:outline-none"
             style={{ transition: "border-color 150ms ease" }}
           />
@@ -157,14 +215,14 @@ export function WithdrawSheet({
             </p>
           </div>
 
-          {elysium && <p className="text-caption text-secondary">Withdrawals for this wallet are coming in the next update.</p>}
+          {elysium && <p className="text-caption text-secondary">No network fee — Rivaly covers it.</p>}
           {needsSol && (
             <p className="text-caption text-secondary">
               Solana charges a small network fee in SOL, and this wallet has none yet — send a little
               SOL to your deposit address first, or this transfer will fail.
             </p>
           )}
-          {!signingWallet && (
+          {!elysium && !signingWallet && (
             <p className="text-caption text-secondary">
               {status === "loading"
                 ? "Getting your wallet ready… this can take a few seconds on a slow connection."
@@ -173,7 +231,11 @@ export function WithdrawSheet({
                   : "Your wallet needs to reconnect before it can sign. Sign out and back in, then try again."}
             </p>
           )}
+          {elysium && !walletReady && (
+            <p className="text-caption text-secondary">Getting your wallet ready… this can take a few seconds.</p>
+          )}
           {error && <p className="text-caption text-no-ink">{error}</p>}
+          {notice && <p className="text-caption text-secondary">{notice}</p>}
 
           <button
             onClick={submit}
