@@ -453,6 +453,7 @@ export function CreateRoomFlow({ initialMatchId, resume = false, vs }: { initial
               onClick={submit}
               disabled={currentUser ? (blocker ? queued : !ready) : Boolean(stakeProblem || limits.error)}
               color={sideColor}
+              slide={Boolean(currentUser && !blocker && !stakeProblem)}
             >
               {currentUser && blocker?.label
                 ? blocker.label

@@ -185,6 +185,7 @@ export function JoinPanel({
             onClick={submit}
             disabled={queued || (!blocker && (Boolean(problem) || short))}
             color={accent}
+            slide={!blocker && !problem && !short}
           >
             {blocker?.label ? blocker.label : problem ? "Join" : `Join with ${formatMoney(stakeCents)} on ${SIDE[side].label}`}
           </StakeButton>

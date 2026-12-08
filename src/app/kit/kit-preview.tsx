@@ -12,7 +12,8 @@ import { TeamCrest } from "@/components/team-crest";
 import { HeadToHeadView } from "@/components/profile/head-to-head";
 import { SharePositionButton } from "@/components/room/share-position";
 import { PnlChart } from "@/components/profile/pnl-chart";
-import { Amount, Badge, Button, Card, Chip, EmptyState, IconButton, ListGroup, ListRow, LiveBadge, SectionHeader, Segmented, Sheet, SidePill, Skeleton, Tabs } from "@/components/ui";
+import { StakeButton } from "@/components/stake-button";
+import { Amount, Badge, Button, Card, Chip, EmptyState, IconButton, ListGroup, ListRow, LiveBadge, SectionHeader, Segmented, Sheet, SidePill, Skeleton, SlideToConfirm, Tabs } from "@/components/ui";
 
 function Row({ label, today, kit }: { label: string; today: ReactNode; kit: ReactNode }) {
   return (
@@ -38,6 +39,7 @@ export function KitPreview() {
   const [tab, setTab] = useState("discover");
   const [seg, setSeg] = useState("global");
   const [oldSheet, setOldSheet] = useState(false);
+  const [slid, setSlid] = useState(0);
   const [newSheet, setNewSheet] = useState(false);
   const [pool, setPool] = useState(1000);
   const [pending, setPending] = useState(false);
@@ -325,6 +327,24 @@ export function KitPreview() {
               </div>
             </Card>
             <EmptyState title="No rooms on this match yet" body="Make the first call and let someone take the other side." action={<Button variant="primary">Start the first room</Button>} />
+          </div>
+        }
+      />
+
+      <Row
+        label="Confirm money moving"
+        today={
+          <StakeButton phase="idle" color={side === "yes" ? "var(--yes)" : "var(--no)"} onClick={() => setSlid((n) => n + 1)}>
+            {`Throw down $10 on ${side === "yes" ? "YES" : "NO"}`}
+          </StakeButton>
+        }
+        kit={
+          <div className="flex flex-col gap-3">
+            <StakeButton key={`s${slid}`} slide phase="idle" color={side === "yes" ? "var(--yes)" : "var(--no)"} onClick={() => window.setTimeout(() => setSlid((n) => n + 1), 900)}>
+              {`Throw down $10 on ${side === "yes" ? "YES" : "NO"}`}
+            </StakeButton>
+            <SlideToConfirm key={`w${slid}`} label="Withdraw $2.00" onConfirm={() => window.setTimeout(() => setSlid((n) => n + 1), 900)} track="var(--foreground)" knob="var(--background)" ink="var(--background)" />
+            <p className="text-caption text-tertiary">Confirmed {slid}×</p>
           </div>
         }
       />

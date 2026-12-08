@@ -5,3 +5,4 @@ export { IconButton, Chip, SidePill, Tabs, Segmented } from "./controls";
 export { Card, SectionHeader, ListGroup, ListRow, Badge, LiveBadge, Skeleton, EmptyState } from "./surfaces";
 export { Amount } from "./amount";
 export { Sheet } from "./sheet";
+export { SlideToConfirm } from "./slide-to-confirm";

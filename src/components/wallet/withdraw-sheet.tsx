@@ -11,6 +11,7 @@ import { useDynamicState } from "@/lib/wallet/dynamic-bridge";
 import { signSendDraft } from "@/lib/chain/sends";
 import { elysiumTxUrl } from "@/lib/chain/config";
 import { prepareElysiumWithdraw, submitElysiumWithdraw } from "@/app/wallet/elysium-withdraw-actions";
+import { SlideToConfirm } from "@/components/ui/slide-to-confirm";
 
 // Loose client-side sanity check (base58, right length) — not a substitute
 // for real validation, just a friendlier failure than waiting on the chain
@@ -233,14 +234,23 @@ export function WithdrawSheet({
           {error && <p className="text-caption text-no-ink">{error}</p>}
           {notice && <p className="text-caption text-secondary">{notice}</p>}
 
-          <button
-            onClick={submit}
-            disabled={!canSubmit}
-            className="rounded-control bg-foreground px-4 py-3 text-body font-medium text-background active:scale-[0.97] disabled:opacity-40"
-            style={{ transition: "transform 150ms ease-out" }}
-          >
-            {sending ? "Sending…" : "Confirm withdrawal"}
-          </button>
+          {canSubmit ? (
+            // Money leaves on a deliberate slide, not a stray tap.
+            <SlideToConfirm
+              label={`Withdraw $${amountNum.toFixed(2)}`}
+              onConfirm={() => void submit()}
+              track="var(--foreground)"
+              knob="var(--background)"
+              ink="var(--background)"
+            />
+          ) : (
+            <button
+              disabled
+              className="h-14 rounded-control bg-foreground px-4 text-body-lg font-semibold text-background disabled:opacity-40"
+            >
+              {sending ? "Sending…" : "Confirm withdrawal"}
+            </button>
+          )}
         </div>
       )}
     </BottomSheet>

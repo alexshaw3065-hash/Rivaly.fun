@@ -1,7 +1,7 @@
 "use client";
 
-import type { ReactNode } from "react";
 import type { StakePhase } from "@/lib/escrow/use-stake";
+import { SlideToConfirm } from "@/components/ui/slide-to-confirm";
 
 const STEPS: Record<Exclude<StakePhase, "idle">, { label: string; fill: number }> = {
   preparing: { label: "Preparing your stake…", fill: 0.25 },
@@ -15,20 +15,30 @@ const STEPS: Record<Exclude<StakePhase, "idle">, { label: string; fill: number }
  * tapped it narrates the real stake — preparing, waiting on the wallet's
  * confirm screen, locking on-chain, locked — with a ring that fills per
  * step. The ring only spins while something is genuinely in flight.
+ *
+ * With `slide`, the ready-to-stake state is a slide-to-confirm instead of a
+ * tap: money moves on a deliberate gesture. Everything else (sign in,
+ * reconnect, a problem to fix) stays a plain tap.
  */
 export function StakeButton({
   phase,
   color,
   disabled,
   onClick,
+  slide,
   children,
 }: {
   phase: StakePhase;
   color: string;
   disabled?: boolean;
   onClick: () => void;
-  children: ReactNode;
+  /** Ready to move money: confirm by sliding, not tapping. */
+  slide?: boolean;
+  children: string;
 }) {
+  if (slide && !disabled && phase === "idle") {
+    return <SlideToConfirm label={children} onConfirm={onClick} track={color} knob="white" ink="white" />;
+  }
   const step = phase === "idle" ? null : STEPS[phase];
   const busy = phase === "preparing" || phase === "locking";
   const r = 8;
