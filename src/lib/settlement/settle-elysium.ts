@@ -14,11 +14,11 @@
 import type { Address } from "viem";
 import { getAddress } from "viem";
 import type { createAdminClient } from "@/lib/supabase/admin";
-import { chainConfig } from "@/lib/chain/config";
-import { payRoomOnChain } from "@/lib/chain/rooms";
-import { roleConfigured } from "@/lib/chain/server";
-import { elysiumReady, queueDeps } from "@/lib/chain/stake-flow";
-import { planSettlement } from "./payouts";
+import { chainConfig } from "../chain/config.ts";
+import { payRoomOnChain } from "../chain/rooms.ts";
+import { roleConfigured } from "../chain/server.ts";
+import { elysiumReady, queueDeps } from "../chain/stake-flow.ts";
+import { planSettlement } from "./payouts.ts";
 
 type Admin = ReturnType<typeof createAdminClient>;
 type State = "paying" | "settled" | "refunded";

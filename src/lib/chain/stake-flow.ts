@@ -14,7 +14,7 @@ import type { Address, Hex } from "viem";
 import { getAddress, isAddress } from "viem";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { chainConfig, type ChainConfig } from "./config.ts";
-import { processQueue, settleJob, type QueueDeps, type Signer, type TxRow } from "./queue.ts";
+import { processQueue, settleJob, type QueueDeps, type QueueStore, type Signer, type TxRow } from "./queue.ts";
 import { SupabaseQueueStore } from "./queue-store.ts";
 import { ChainError, chainReader, roleConfigured, signerFor, verifyUserSignature } from "./server.ts";
 import {
@@ -50,9 +50,17 @@ function cfg(): ChainConfig {
   return c;
 }
 
+let testStore: QueueStore | null = null;
+
+/** Tests only: the queue keeps its rows here instead of chain_txs. Refused in production builds. */
+export function setQueueStoreForTests(store: QueueStore | null): void {
+  if (process.env.NODE_ENV === "production") throw new Error("setQueueStoreForTests is for tests only.");
+  testStore = store;
+}
+
 export function queueDeps(admin: Admin): QueueDeps {
   return {
-    store: new SupabaseQueueStore(admin),
+    store: testStore ?? new SupabaseQueueStore(admin),
     reader: chainReader(),
     signers: {
       relayer: signerFor("relayer") as unknown as Signer,

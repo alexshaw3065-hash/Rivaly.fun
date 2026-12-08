@@ -1,0 +1,397 @@
+// The Elysium money paths end to end, as the app runs them: stake-flow.ts
+// (prepare → sign → submit → room/entry written, refunds, recovery),
+// settlement/settle-elysium.ts (results, the window, payouts, the fee ledger)
+// and fees.ts (host claims, Rivaly's collection) — against the real contracts
+// on a local chain (anvil) and an in-memory stand-in for the database
+// (testing/memory-admin.ts). Skipped unless ANVIL_URL is set.
+
+import { describe, it, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import {
+  createPublicClient,
+  createTestClient,
+  createWalletClient,
+  http,
+  parseEther,
+  type Address,
+  type Hex,
+  type PrivateKeyAccount,
+  type PublicClient,
+} from "viem";
+import { foundry } from "viem/chains";
+import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+import { PERMIT2_ADDRESS, setChainConfigForTests, type ChainConfig } from "./config.ts";
+import { MemoryQueueStore } from "./queue-store.ts";
+import { settleJob, type QueueDeps, type Signer, type TxRow } from "./queue.ts";
+import { draftFromJson, encodeStakeCall, readPosition, stakeMessages, usdcCents, type RoomTerms } from "./stakes.ts";
+import {
+  createPayload,
+  joinTerms,
+  newRoomTerms,
+  prepareElysium,
+  recoverElysiumStakes,
+  setQueueStoreForTests,
+  submitElysium,
+} from "./stake-flow.ts";
+import { claimElysiumHostFees, collectElysiumTreasury, contractBooks, hostBalanceCents, recoverElysiumClaims } from "./fees.ts";
+import { payElysiumRoom } from "../settlement/settle-elysium.ts";
+import { MemoryAdmin } from "./testing/memory-admin.ts";
+
+const URL = process.env.ANVIL_URL;
+const root = new globalThis.URL("../../../", import.meta.url);
+const artifact = (name: string) =>
+  JSON.parse(readFileSync(new globalThis.URL(`contracts/out/${name}.sol/${name}.json`, root), "utf8")) as { abi: unknown[]; bytecode: { object: Hex } };
+
+type Admin = Parameters<typeof submitElysium>[0];
+type Row = Record<string, unknown>;
+
+describe("Elysium flows with the database (in memory) and a local chain", { skip: !URL && "ANVIL_URL not set" }, () => {
+  const transport = http(URL);
+  const reader = createPublicClient({ chain: foundry, transport }) as PublicClient;
+  const test = createTestClient({ chain: foundry, mode: "anvil", transport });
+  const owner = privateKeyToAccount(generatePrivateKey()); // also the treasury
+  const relayerKey = generatePrivateKey();
+  const resolverKey = generatePrivateKey();
+  const store = new MemoryQueueStore();
+  const db = new MemoryAdmin();
+  const admin = db as unknown as Admin;
+  let cfg: ChainConfig;
+
+  // The app reads the wall clock; anvil's clock runs ahead after other tests
+  // warp it. The app's clock follows the chain's here.
+  const realNow = Date.now.bind(Date);
+  let offsetMs = 0;
+  const chainNow = async () => Number((await reader.getBlock({ blockTag: "latest" })).timestamp);
+  const syncClock = async () => {
+    offsetMs = (await chainNow()) * 1000 - realNow();
+  };
+  const warp = async (seconds: number) => {
+    await test.increaseTime({ seconds });
+    await test.mine({ blocks: 1 });
+    await syncClock();
+  };
+
+  async function deploy(name: string, args: unknown[]): Promise<Address> {
+    const a = artifact(name);
+    const wallet = createWalletClient({ account: owner, chain: foundry, transport });
+    const hash = await wallet.deployContract({ abi: a.abi, bytecode: a.bytecode.object, args });
+    return (await reader.waitForTransactionReceipt({ hash })).contractAddress!;
+  }
+
+  interface User {
+    id: string;
+    account: PrivateKeyAccount;
+  }
+
+  async function newUser(dollars = 1_000): Promise<User> {
+    const account = privateKeyToAccount(generatePrivateKey());
+    const wallet = createWalletClient({ account: owner, chain: foundry, transport });
+    const hash = await wallet.writeContract({ address: cfg.usdc, abi: artifact("TestUSDC").abi, functionName: "mint", args: [account.address, BigInt(dollars) * BigInt(1_000_000)] });
+    await reader.waitForTransactionReceipt({ hash });
+    const id = crypto.randomUUID();
+    db.rows("profiles").push({ id, evm_wallet_address: account.address });
+    return { id, account };
+  }
+
+  /** What actions.ts's prepareStake stores: an intent holding the draft the user signs. */
+  async function prepare(user: User, kind: "create" | "join", terms: RoomTerms, payload: Row) {
+    const prep = await prepareElysium(user.account.address, terms);
+    const intent = {
+      id: crypto.randomUUID(),
+      user_id: user.id,
+      kind,
+      room_id: kind === "join" ? terms.roomUuid : null,
+      payload,
+      side: terms.side,
+      amount_cents: terms.amountCents,
+      wallet_address: user.account.address,
+      message_base64: prep.messageBase64,
+      last_valid_block_height: prep.deadline,
+      status: "submitted", // claimed, as submitElysiumStake does before calling submitElysium
+      error: null,
+      tx_signature: null,
+      created_at: new Date(Date.now()).toISOString(),
+    };
+    db.rows("stake_intents").push(intent);
+    const draft = draftFromJson(prep.draftJson);
+    const m = stakeMessages(draft);
+    const sigs = {
+      stake: await user.account.signTypedData(m.stake),
+      usdcPermit: m.usdcPermit ? await user.account.signTypedData(m.usdcPermit) : null,
+    };
+    return { intent, sigs, draft };
+  }
+
+  async function createRoom(host: User, side: "yes" | "no", cents: number, kickoffInSeconds = 3_600) {
+    const kickoff = new Date(((await chainNow()) + kickoffInSeconds) * 1000).toISOString();
+    const terms = newRoomTerms(host.account.address, kickoff, 300, 200, side, cents);
+    const p = await prepare(host, "create", terms, createPayload(terms));
+    return { ...p, terms, res: await submitElysium(admin, host.id, p.intent, p.sigs) };
+  }
+
+  async function join(user: User, roomId: string, side: "yes" | "no", cents: number) {
+    const room = db.rows("rooms").find((r) => r.id === roomId)!;
+    const terms = joinTerms(room as Parameters<typeof joinTerms>[0], side, cents)!;
+    const p = await prepare(user, "join", terms, { p_room: roomId, custody: "elysium" });
+    return { ...p, res: await submitElysium(admin, user.id, p.intent, p.sigs) };
+  }
+
+  const intentRow = (id: string) => db.rows("stake_intents").find((i) => i.id === id)!;
+  const entriesOf = (roomId: string) => db.rows("entries").filter((e) => e.room_id === roomId);
+  const usdc = (a: Address) => usdcCents(reader, cfg, a);
+
+  before(async () => {
+    await test.setAutomine(true);
+    const relayer = privateKeyToAccount(relayerKey);
+    const resolver = privateKeyToAccount(resolverKey);
+    for (const a of [owner, relayer, resolver]) await test.setBalance({ address: a.address, value: parseEther("10") });
+    await test.setCode({ address: PERMIT2_ADDRESS, bytecode: readFileSync(new globalThis.URL("contracts/test/fixtures/permit2.runtime.hex", root), "utf8").trim() as Hex });
+    const token = await deploy("TestUSDC", [owner.address]);
+    const caps = { minStakeCents: BigInt(100), maxStakeCents: BigInt(100_000_000), maxPoolCents: BigInt(10_000_000_000), maxTotalHeldCents: (BigInt(1) << BigInt(64)) - BigInt(1) };
+    const rooms = await deploy("RivalyRooms", [token, PERMIT2_ADDRESS, owner.address, relayer.address, resolver.address, owner.address, caps]);
+    cfg = { chain: foundry, rpcUrl: URL!, usdc: token, rooms, transfers: owner.address };
+
+    // The app's own wiring, pointed at the local chain and the in-memory queue.
+    process.env.ELYSIUM_RELAYER_KEY = relayerKey;
+    process.env.ELYSIUM_RESOLVER_KEY = resolverKey;
+    setChainConfigForTests(cfg);
+    setQueueStoreForTests(store);
+    Date.now = () => realNow() + offsetMs;
+    await syncClock();
+  });
+
+  after(() => {
+    Date.now = realNow;
+    setChainConfigForTests(undefined);
+    setQueueStoreForTests(null);
+    delete process.env.ELYSIUM_RELAYER_KEY;
+    delete process.env.ELYSIUM_RESOLVER_KEY;
+  });
+
+  it("create and join: the stake lands on chain first, then the room and entries are written", async () => {
+    const host = await newUser();
+    const rival = await newUser();
+    const before = await usdc(host.account.address);
+
+    const c = await createRoom(host, "yes", 2_500);
+    assert.ok(c.res.ok, JSON.stringify(c.res));
+    if (!c.res.ok) return;
+    const roomId = c.res.roomId;
+    assert.equal(roomId, c.terms.roomUuid);
+    assert.equal(intentRow(c.intent.id).status, "completed");
+    assert.equal(intentRow(c.intent.id).tx_signature, c.res.txHash);
+    assert.equal(await usdc(host.account.address), before - 2_500);
+    assert.equal(await hostEarningsAddress(roomId), host.account.address.toLowerCase());
+
+    const j = await join(rival, roomId, "no", 1_500);
+    assert.ok(j.res.ok, JSON.stringify(j.res));
+    const entries = entriesOf(roomId);
+    assert.equal(entries.length, 2);
+    for (const [u, side, cents] of [[host, "yes", 2_500], [rival, "no", 1_500]] as const) {
+      const pos = await readPosition(reader, cfg, roomId, u.account.address);
+      assert.deepEqual([pos.status, pos.side, pos.amountCents], ["active", side, cents]);
+      assert.ok(entries.some((e) => e.user_id === u.id && e.side === side && e.amount_cents === cents));
+    }
+  });
+
+  async function hostEarningsAddress(roomId: string) {
+    return String(db.rows("rooms").find((r) => r.id === roomId)?.chain_host).toLowerCase();
+  }
+
+  it("a double tap (the same intent submitted twice) stakes once and writes one entry", async () => {
+    const host = await newUser();
+    const c = await createRoom(host, "no", 1_000);
+    assert.ok(c.res.ok);
+    const after1 = await usdc(host.account.address);
+    const again = await submitElysium(admin, host.id, c.intent, c.sigs);
+    assert.ok(again.ok, JSON.stringify(again));
+    assert.equal(again.ok && again.roomId, c.terms.roomUuid);
+    assert.equal(await usdc(host.account.address), after1, "no second stake");
+    assert.equal(entriesOf(c.terms.roomUuid).length, 1);
+  });
+
+  it("the database refuses the entry before kick-off: the stake is refunded to the wallet", async () => {
+    const host = await newUser();
+    const c = await createRoom(host, "yes", 1_000);
+    assert.ok(c.res.ok);
+    const rival = await newUser();
+    const before = await usdc(rival.account.address);
+    db.failNext("join_room_with_stake", "room_closed");
+    const j = await join(rival, c.terms.roomUuid, "no", 1_200);
+    assert.equal(j.res.ok, false);
+    assert.match(!j.res.ok ? j.res.error : "", /isn't open for entries anymore.*on its way back/);
+    assert.match(String(intentRow(j.intent.id).error), /^refunded:0x/);
+    assert.equal(await usdc(rival.account.address), before, "money back");
+    assert.equal((await readPosition(reader, cfg, c.terms.roomUuid, rival.account.address)).status, "refunded");
+    assert.equal(entriesOf(c.terms.roomUuid).length, 1);
+  });
+
+  it("the database refuses the entry right at kick-off: the stake stays in and settlement pays it", async () => {
+    const host = await newUser();
+    db.failNext("create_room_with_stake", "match_not_found");
+    const c = await createRoom(host, "yes", 1_000, 20); // kick-off in 20s: inside the 30s refund cut-off
+    assert.equal(c.res.ok, false);
+    assert.match(!c.res.ok ? c.res.error : "", /stays in the match/);
+    assert.equal(intentRow(c.intent.id).error, "paid_by_settlement");
+    assert.equal((await readPosition(reader, cfg, c.terms.roomUuid, host.account.address)).status, "active");
+  });
+
+  it("a tampered draft or a wrong signature is refused before anything is sent", async () => {
+    const host = await newUser();
+    const kickoff = new Date(((await chainNow()) + 3_600) * 1000).toISOString();
+    const terms = newRoomTerms(host.account.address, kickoff, 300, 200, "yes", 1_000);
+    const p = await prepare(host, "create", terms, createPayload(terms));
+    const stranger = privateKeyToAccount(generatePrivateKey());
+    const m = stakeMessages(p.draft);
+    const bad = await submitElysium(admin, host.id, p.intent, { stake: await stranger.signTypedData(m.stake), usdcPermit: p.sigs.usdcPermit });
+    assert.equal(bad.ok, false);
+    assert.match(!bad.ok ? bad.error : "", /signature didn't match/);
+    assert.equal(await store.byKey(`stake:${p.intent.id}`), null, "never queued");
+
+    const q = await prepare(host, "create", { ...terms, roomUuid: crypto.randomUUID() }, createPayload(terms)); // payload names another room
+    const mismatch = await submitElysium(admin, host.id, { ...q.intent, amount_cents: 5_000 }, q.sigs);
+    assert.equal(mismatch.ok, false);
+    assert.equal(await store.byKey(`stake:${q.intent.id}`), null, "never queued");
+  });
+
+  it("recovery finishes stakes a request left behind: never sent, landed but not written, refused by the chain", async () => {
+    const host = await newUser();
+    const kickoff = new Date(((await chainNow()) + 3_600) * 1000).toISOString();
+    const old = new Date(Date.now() - 10 * 60_000).toISOString();
+
+    // 1. Claimed, then the request died before queueing anything.
+    const t1 = newRoomTerms(host.account.address, kickoff, 300, 200, "yes", 1_000);
+    const never = await prepare(host, "create", t1, createPayload(t1));
+    intentRow(never.intent.id).created_at = old;
+
+    // 2. Sent and confirmed, then the request died before writing the room.
+    const t2 = newRoomTerms(host.account.address, kickoff, 300, 200, "no", 1_300);
+    const landed = await prepare(host, "create", t2, createPayload(t2));
+    const row = await settleJob(deps(), { key: `stake:${landed.intent.id}`, role: "relayer", kind: "stake", to: cfg.rooms, data: encodeStakeCall(landed.draft, landed.sigs) });
+    assert.equal(row.status, "confirmed");
+    intentRow(landed.intent.id).created_at = old;
+
+    // 3. Its transaction was refused by the chain (reverted): nothing moved.
+    const other = await newUser();
+    const t3 = newRoomTerms(other.account.address, kickoff, 300, 200, "yes", 1_000);
+    const refused = await prepare(other, "create", t3, createPayload(t3));
+    const queued = await store.insertIfAbsent(fakeRow(`stake:${refused.intent.id}`));
+    await store.update(queued.id, queued.updated_at, { status: "reverted", nonce: 999_999, tx_hash: `0x${"ab".repeat(32)}` });
+    intentRow(refused.intent.id).created_at = old;
+
+    // A fresh one (under 3 minutes old) is left alone: its request may still be running.
+    const t4 = newRoomTerms(host.account.address, kickoff, 300, 200, "yes", 1_000);
+    const fresh = await prepare(host, "create", t4, createPayload(t4));
+
+    await recoverElysiumStakes(admin);
+    assert.deepEqual([intentRow(never.intent.id).status, intentRow(never.intent.id).error], ["failed", "never sent"]);
+    assert.equal(intentRow(landed.intent.id).status, "completed");
+    assert.equal(entriesOf(t2.roomUuid).length, 1, "room and entry written by recovery");
+    assert.equal(db.rows("rooms").find((r) => r.id === t2.roomUuid)?.creator_id, host.id);
+    assert.equal(intentRow(refused.intent.id).status, "failed");
+    assert.equal(intentRow(fresh.intent.id).status, "submitted");
+
+    await recoverElysiumStakes(admin); // twice is harmless
+    assert.equal(entriesOf(t2.roomUuid).length, 1);
+  });
+
+  const deps = (): QueueDeps => ({
+    store,
+    reader,
+    signers: { relayer: createWalletClient({ account: privateKeyToAccount(relayerKey), chain: foundry, transport }) as unknown as Signer },
+    chainId: foundry.id,
+  });
+
+  function fakeRow(key: string): Omit<TxRow, "id" | "created_at" | "updated_at"> {
+    return {
+      idempotency_key: key, chain_id: foundry.id, role: "relayer", kind: "stake", from_address: privateKeyToAccount(generatePrivateKey()).address, // not the relayer: its made-up nonce must not touch the real queue
+      to_address: cfg.rooms, data: "0x", value_wei: "0", nonce: null, gas_limit: null, max_fee_per_gas: null, max_priority_fee_per_gas: null,
+      tx_hash: null, replaced_hashes: [], status: "queued", attempts: 0, last_error: null, block_number: null, room_id: null, user_id: null,
+      ref: {}, sent_at: null, confirmed_at: null,
+    } as unknown as Omit<TxRow, "id" | "created_at" | "updated_at">;
+  }
+
+  it("settles, mirrors payouts, records fees as Elysium, and the host and Rivaly collect them exactly", async () => {
+    const host = await newUser();
+    const backer = await newUser();
+    const rival = await newUser();
+    const c = await createRoom(host, "yes", 4_000);
+    assert.ok(c.res.ok);
+    const roomId = c.terms.roomUuid;
+    assert.ok((await join(backer, roomId, "yes", 2_000)).res.ok);
+    assert.ok((await join(rival, roomId, "no", 6_000)).res.ok);
+    const room = { id: roomId, creator_id: host.id };
+
+    await warp(3_700); // past kick-off
+    assert.equal(await payElysiumRoom(admin, room, "yes", Date.now()), "paying", "result posted, window open");
+    await warp(31 * 60);
+    const hostBefore = await usdc(host.account.address);
+    assert.equal(await payElysiumRoom(admin, room, "yes", Date.now()), "settled");
+
+    // profit 6000 → Rivaly 3% = 180, host 2% = 120; winners split 5700 by stake (4000:2000).
+    const entries = entriesOf(roomId);
+    const byUser = (u: User) => entries.find((e) => e.user_id === u.id)!;
+    assert.deepEqual([byUser(host).is_winner, byUser(host).payout_cents], [true, 4_000 + 3_800]);
+    assert.deepEqual([byUser(backer).is_winner, byUser(backer).payout_cents], [true, 2_000 + 1_900]);
+    assert.deepEqual([byUser(rival).is_winner, byUser(rival).payout_cents], [false, 0]);
+    assert.match(String(byUser(host).payout_tx_signature), /^0x[0-9a-f]{64}$/);
+    assert.equal(await usdc(host.account.address), hostBefore + 7_800);
+    const fees = db.rows("room_fees").filter((f) => f.room_id === roomId);
+    assert.deepEqual(
+      fees.map((f) => [f.kind, f.cents, f.chain, f.recipient_id ?? null]).sort(),
+      [["host", 120, "elysium", host.id], ["rivaly", 180, "elysium", null]].sort(),
+    );
+    assert.equal(db.rows("rooms").find((r) => r.id === roomId)?.status, "settled");
+
+    // A second run pays nothing and records nothing new.
+    assert.equal(await payElysiumRoom(admin, room, "yes", Date.now()), "settled");
+    assert.equal(db.rows("room_fees").filter((f) => f.room_id === roomId).length, 2);
+    assert.equal(await usdc(host.account.address), hostBefore + 7_800);
+
+    // Host claim: the ledger must match the contract. A ledger row the chain doesn't have blocks it, and is released.
+    const bogusRoom = crypto.randomUUID();
+    db.rows("room_fees").push({ room_id: bogusRoom, kind: "host", recipient_id: host.id, cents: 50, chain: "elysium" });
+    const blocked = await claimElysiumHostFees(admin, host.id, host.account.address);
+    assert.equal(blocked.ok, false);
+    const failedClaim = db.rows("fee_claims").find((f) => f.user_id === host.id && f.kind === "host")!;
+    assert.equal(failedClaim.status, "failed");
+    assert.equal(await hostBalanceCents(host.account.address), 120, "nothing moved");
+    db.tables.set("room_fees", db.rows("room_fees").filter((f) => f.room_id !== bogusRoom));
+
+    // A Solana fee row never counts toward an Elysium claim.
+    db.rows("room_fees").push({ room_id: crypto.randomUUID(), kind: "host", recipient_id: host.id, cents: 500, chain: "solana" });
+
+    const beforeClaim = await usdc(host.account.address);
+    const claim = await claimElysiumHostFees(admin, host.id, host.account.address);
+    assert.ok(claim.ok, JSON.stringify(claim));
+    assert.deepEqual([claim.ok && claim.cents, claim.ok && claim.landed], [120, true]);
+    assert.equal(await usdc(host.account.address), beforeClaim + 120);
+    assert.equal(await hostBalanceCents(host.account.address), 0);
+    const again = await claimElysiumHostFees(admin, host.id, host.account.address);
+    assert.equal(again.ok, false);
+    assert.equal(!again.ok && again.quiet, true, "nothing left: quiet, so the Solana result shows");
+
+    // Rivaly's collection goes to the treasury the contract names.
+    const treasuryBefore = await usdc(owner.address);
+    const booksBefore = await contractBooks();
+    const collect = await collectElysiumTreasury(admin, null);
+    assert.ok(collect.ok, JSON.stringify(collect));
+    assert.equal(collect.ok && collect.cents, booksBefore.treasuryAccruedCents);
+    assert.equal(await usdc(owner.address), treasuryBefore + booksBefore.treasuryAccruedCents);
+    const booksAfter = await contractBooks();
+    assert.equal(booksAfter.treasuryAccruedCents, 0);
+    assert.ok(booksAfter.solvent, "contract holds at least what it owes");
+  });
+
+  it("claim recovery: a claim whose request died before sending is released", async () => {
+    const user = await newUser();
+    db.rows("room_fees").push({ room_id: crypto.randomUUID(), kind: "host", recipient_id: user.id, cents: 300, chain: "elysium" });
+    const started = await (admin.rpc("start_host_claim", { p_user: user.id, p_wallet: user.account.address, p_min_cents: 100, p_chain: "elysium" }) as unknown as Promise<{ data: { claim_id: string }[] }>);
+    const id = started.data[0].claim_id;
+    const claim = db.rows("fee_claims").find((f) => f.id === id)!;
+    claim.created_at = new Date(Date.now() - 5 * 60_000).toISOString();
+    await recoverElysiumClaims(admin);
+    assert.equal(claim.status, "failed", "released back to claimable");
+  });
+});

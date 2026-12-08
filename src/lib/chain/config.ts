@@ -63,6 +63,16 @@ export function chainConfig(): ChainConfig | null {
   return cached;
 }
 
+/**
+ * Tests only: run the Elysium code against another chain (a local anvil, whose
+ * RPC isn't https). `undefined` goes back to reading the environment. Refused
+ * in production builds.
+ */
+export function setChainConfigForTests(c: ChainConfig | null | undefined): void {
+  if (process.env.NODE_ENV === "production") throw new Error("setChainConfigForTests is for tests only.");
+  cached = c;
+}
+
 export function chainConfigured(): boolean {
   return chainConfig() !== null;
 }

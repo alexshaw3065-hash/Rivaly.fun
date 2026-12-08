@@ -1,6 +1,7 @@
 // The transaction queue against a real local chain (anvil). Skipped unless
 // ANVIL_URL is set, e.g.:  anvil --host 0.0.0.0  then
-//   ANVIL_URL=http://127.0.0.1:8545 node --test src/lib/chain/queue.anvil.test.ts
+//   ANVIL_URL=http://127.0.0.1:8545 node --test --test-concurrency=1 src/lib/chain/*.anvil.test.ts
+// (one file at a time: they share one chain, and some move its clock).
 // Covers: idempotent jobs, servers racing for nonces, stuck transactions,
 // lost broadcasts, jobs that fail before or after they're mined.
 
