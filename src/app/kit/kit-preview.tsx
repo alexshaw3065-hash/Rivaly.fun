@@ -5,7 +5,9 @@
 // complete-profile's Continue, room-feed chips, rooms tabs, room-card,
 // BottomSheet, LiveBadge), so the comparison is honest.
 
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
+import { RivalyWordmark } from "@/components/rivaly-wordmark";
+import { MARK_PATHS, MARK_VIEWBOX, WORDMARK_D } from "@/lib/brand";
 import { LiveBadge as TodayLiveBadge } from "@/components/live-badge";
 import { BottomSheet } from "@/components/bottom-sheet";
 import { TeamCrest } from "@/components/team-crest";
@@ -42,6 +44,97 @@ function MascotMoods() {
           </Chip>
         ))}
       </div>
+    </div>
+  );
+}
+
+// ── Logo polish candidates (not live) ─────────────────────────────────
+// The X profile picture: the mark in white on the deep-blue tile, the same art
+// as app/icon.svg. Options for the header, at the size Polymarket's sits at.
+
+function LogoTile({ size }: { size: number }) {
+  const id = `tile${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  const m = MARK_PATHS.small;
+  return (
+    <svg viewBox="0 0 120 120" width={size} height={size} aria-hidden className="block shrink-0">
+      <defs>
+        <radialGradient id={id} cx=".22" cy="0" r="1.1">
+          <stop offset="0" stopColor="#4f7cff" />
+          <stop offset=".4" stopColor="#2445dc" />
+          <stop offset="1" stopColor="#0f218a" />
+        </radialGradient>
+      </defs>
+      <rect width="120" height="120" rx="28" fill={`url(#${id})`} />
+      <g transform="translate(60 60) scale(.62) translate(-60 -60)" fill="#ffffff">
+        <path d={m.left} />
+        <path d={m.right} />
+        <circle cx="60" cy="60" r={m.spot} />
+      </g>
+    </svg>
+  );
+}
+
+function LogoMono({ size }: { size: number }) {
+  const m = MARK_PATHS.small;
+  return (
+    <svg viewBox={MARK_VIEWBOX} height={size} width={(size * 94) / 108} aria-hidden className="block shrink-0" fill="currentColor">
+      <path d={m.left} />
+      <path d={m.right} />
+      <circle cx="60" cy="60" r={m.spot} />
+    </svg>
+  );
+}
+
+/** "Rivaly" alone, sized by its cap height; the y's tail hangs below. */
+function LogoWord({ cap }: { cap: number }) {
+  const k = cap / 670;
+  return (
+    <svg viewBox="54 -670 2771 850" height={850 * k} width={2771 * k} aria-hidden className="block shrink-0" fill="currentColor">
+      <path d={WORDMARK_D} />
+    </svg>
+  );
+}
+
+function LogoLockup({ kind, size }: { kind: "tile" | "mono"; size: number }) {
+  // Cap height about half the mark, centred on it; the gap a third of it.
+  const cap = Math.round(size * (kind === "tile" ? 0.54 : 0.6));
+  return (
+    <span role="img" aria-label="Rivaly" className="flex items-start" style={{ gap: Math.round(size * (kind === "tile" ? 0.3 : 0.34)) }}>
+      {kind === "tile" ? <LogoTile size={size} /> : <LogoMono size={size} />}
+      <span style={{ marginTop: (size - cap) / 2 }}>
+        <LogoWord cap={cap} />
+      </span>
+    </span>
+  );
+}
+
+function HeaderMock({ logo, light = false }: { logo: ReactNode; light?: boolean }) {
+  return (
+    <div className={`flex h-14 items-center justify-between rounded-control px-4 ${light ? "bg-white text-black [&_svg]:text-black" : "bg-background text-foreground edge"}`}>
+      {logo}
+      <span className="rounded-full bg-yes px-4 py-2 text-label font-semibold text-white">Sign up</span>
+    </div>
+  );
+}
+
+function LogoOptions() {
+  const options: { name: string; note: string; logo: ReactNode }[] = [
+    { name: "A · Today", note: "Two colours, 24px tall, 91px wide", logo: <RivalyWordmark height={24} /> },
+    { name: "B · One colour", note: "Mark in the text colour, 28px", logo: <LogoLockup kind="mono" size={28} /> },
+    { name: "C · X tile", note: "The X picture as the mark, 28px", logo: <LogoLockup kind="tile" size={28} /> },
+    { name: "D · X tile, larger", note: "32px tile", logo: <LogoLockup kind="tile" size={32} /> },
+  ];
+  return (
+    <div className="flex flex-col gap-6">
+      {options.map((o) => (
+        <div key={o.name} className="flex flex-col gap-2">
+          <p className="text-label text-foreground">
+            {o.name} <span className="text-secondary">· {o.note}</span>
+          </p>
+          <HeaderMock logo={o.logo} />
+          <HeaderMock logo={o.logo} light />
+        </div>
+      ))}
     </div>
   );
 }
@@ -379,6 +472,8 @@ export function KitPreview() {
           </div>
         }
       />
+
+      <Row label="Logo in the header" today={<p className="text-caption text-tertiary">Options, not live</p>} kit={<LogoOptions />} />
 
       <Row label="Faucet referee" today={<p className="text-caption text-tertiary">New</p>} kit={<MascotMoods />} />
 
