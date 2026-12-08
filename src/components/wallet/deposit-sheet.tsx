@@ -20,7 +20,10 @@ const POLL_MS = 6000;
 // "fund from a wallet you're already holding," and Dynamic's own connector
 // for that isn't part of its public SDK surface.
 export function DepositSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { address, usdcBalance, hasLoaded, refresh } = useWallet();
+  const { chain, balanceAddress: address, usdcBalance, hasLoaded, refresh } = useWallet();
+  // Accounts the Elysium switch covers receive on their Elysium (0x) wallet;
+  // everyone else on their Solana wallet, as before.
+  const elysium = chain === "elysium";
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -56,8 +59,9 @@ export function DepositSheet({ open, onClose }: { open: boolean; onClose: () => 
     <BottomSheet open={open} onClose={onClose} title="Deposit">
       <div className="flex flex-col gap-4">
         <p className="text-body text-secondary">
-          Send USDC on Solana to your Rivaly wallet address. It shows up here the moment it confirms
-          on-chain — no waiting on Rivaly to process anything.
+          {elysium
+            ? "Send test USDC on the Elysium testnet to your Rivaly wallet address. It shows up here a few seconds after it confirms."
+            : "Send USDC on Solana to your Rivaly wallet address. It shows up here the moment it confirms on-chain — no waiting on Rivaly to process anything."}
         </p>
 
         {address ? (
@@ -77,18 +81,25 @@ export function DepositSheet({ open, onClose }: { open: boolean; onClose: () => 
             >
               {copied ? "Copied" : "Copy address"}
             </button>
-            <p className="text-caption text-secondary">
-              Testing on Solana Devnet — get free test USDC from{" "}
-              <a
-                href="https://faucet.circle.com"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="underline hover:text-foreground"
-              >
-                Circle&apos;s faucet
-              </a>
-              .
-            </p>
+            {elysium ? (
+              <p className="text-caption text-secondary">
+                Testing on the Elysium testnet. Only Rivaly&apos;s test USDC works here — anything
+                else sent to this address won&apos;t show up.
+              </p>
+            ) : (
+              <p className="text-caption text-secondary">
+                Testing on Solana Devnet — get free test USDC from{" "}
+                <a
+                  href="https://faucet.circle.com"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline hover:text-foreground"
+                >
+                  Circle&apos;s faucet
+                </a>
+                .
+              </p>
+            )}
           </>
         ) : (
           // Only reachable when the profile genuinely has no wallet address
