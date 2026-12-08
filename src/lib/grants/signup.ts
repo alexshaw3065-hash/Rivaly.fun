@@ -8,6 +8,9 @@
 //
 // Fails closed: no key → nothing sends. Low welcome-wallet balance → the
 // reservation is released and the settle cron retries later.
+//
+// Accounts the Elysium switch covers get theirs on Elysium instead, in Test
+// USDC to their Elysium wallet (signup-elysium.ts). Same rules, same table.
 
 import { Connection, Keypair, LAMPORTS_PER_SOL, PublicKey, Transaction, type Commitment } from "@solana/web3.js";
 import {
@@ -18,6 +21,9 @@ import {
 import bs58 from "bs58";
 import { USDC_DECIMALS, USDC_MINT } from "@/lib/wallet/constants";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { chainConfig } from "@/lib/chain/config";
+import { elysiumCoversUser } from "@/lib/chain/switch";
+import { elysiumGrantsReady, recoverElysiumGrants, sendElysiumGrant } from "./signup-elysium";
 
 const RPC_URL = process.env.SOLANA_RPC_URL ?? process.env.NEXT_PUBLIC_SOLANA_RPC_URL ?? "https://api.devnet.solana.com";
 const COMMITMENT: Commitment = "confirmed";
@@ -72,13 +78,17 @@ async function setRow(userId: string, patch: Record<string, unknown>) {
  * what decides, so it can never pay twice.
  */
 export async function grantSignupBonus(userId: string): Promise<GrantResult> {
-  if (!welcomeConfigured()) return "off";
+  // Covered accounts see only their Elysium balance, so theirs goes there or nowhere.
+  const elysium = chainConfig() !== null && (await elysiumCoversUser(db(), userId).catch(() => false));
+  if (elysium ? !elysiumGrantsReady() : !welcomeConfigured()) return "off";
   const { data: existing } = await db().from("signup_grants").select("status").eq("user_id", userId).maybeSingle();
   if (existing && existing.status !== "failed") return existing.status === "confirmed" ? "ineligible" : "pending";
 
-  const { data: reserved, error } = await db().rpc("start_signup_grant", { p_user: userId });
+  const { data: reserved, error } = await db().rpc("start_signup_grant", { p_user: userId, p_chain: elysium ? "elysium" : "solana" });
   const row = (reserved as { wallet: string; cents: number }[] | null)?.[0];
   if (error || !row) return "ineligible";
+
+  if (elysium) return grantOnElysium(userId, row.wallet, Number(row.cents));
 
   const { keypair, connection } = welcome();
   try {
@@ -120,9 +130,26 @@ export async function grantSignupBonus(userId: string): Promise<GrantResult> {
   }
 }
 
-/** Resolve grants whose confirmation was never seen, against the chain. */
+async function grantOnElysium(userId: string, wallet: string, cents: number): Promise<GrantResult> {
+  try {
+    const r = await sendElysiumGrant(db(), userId, wallet, cents);
+    if (r === "low_balance") {
+      // Release the reservation (it shouldn't count toward today's cap) — the cron retries.
+      await db().from("signup_grants").delete().eq("user_id", userId).eq("status", "pending");
+      console.warn("[signup-grant] Elysium welcome wallet is low — grants paused until it's topped up");
+    }
+    return r;
+  } catch (e) {
+    const { data: now } = await db().from("signup_grants").select("status").eq("user_id", userId).maybeSingle();
+    // Not yet queued → safe to mark failed and retry. Queued → recovery finishes it from the queue.
+    if (now?.status === "pending") await setRow(userId, { status: "failed", error: e instanceof Error ? e.message.slice(0, 200) : "error" });
+    return now?.status === "sent" ? "pending" : "failed";
+  }
+}
+
+/** Resolve Solana grants whose confirmation was never seen, against the chain. */
 async function recoverSent(): Promise<number> {
-  const { data } = await db().from("signup_grants").select("user_id, tx_signature, valid_until_height, updated_at, status").in("status", ["sent", "pending"]).limit(50);
+  const { data } = await db().from("signup_grants").select("user_id, tx_signature, valid_until_height, updated_at, status").eq("chain", "solana").in("status", ["sent", "pending"]).limit(50);
   if (!data?.length) return 0;
   const { connection } = welcome();
   const height = await connection.getBlockHeight(COMMITMENT);
@@ -155,8 +182,8 @@ async function recoverSent(): Promise<number> {
  * retries after a failure or a low-balance pause.
  */
 export async function runSignupGrants(): Promise<{ recovered: number; sent: number; skipped: string | null }> {
-  if (!welcomeConfigured()) return { recovered: 0, sent: 0, skipped: "WELCOME_SECRET_KEY not set" };
-  const recovered = await recoverSent();
+  if (!welcomeConfigured() && !elysiumGrantsReady()) return { recovered: 0, sent: 0, skipped: "no welcome key set" };
+  const recovered = (welcomeConfigured() ? await recoverSent() : 0) + (await recoverElysiumGrants(db()));
   const { data: s } = await db().from("platform_settings").select("signup_grant_enabled, signup_grant_since").eq("id", true).maybeSingle();
   if (!s?.signup_grant_enabled) return { recovered, sent: 0, skipped: "switched off" };
 

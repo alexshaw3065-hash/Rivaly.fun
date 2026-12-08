@@ -67,6 +67,8 @@ export function queueDeps(admin: Admin): QueueDeps {
       relayer: signerFor("relayer") as unknown as Signer,
       // Results are posted only by the resolver key; settlement needs it, stakes don't.
       ...(roleConfigured("resolver") ? { resolver: signerFor("resolver") as unknown as Signer } : {}),
+      // Sign-up grants on Elysium (grants/signup-elysium.ts).
+      ...(roleConfigured("welcome") ? { welcome: signerFor("welcome") as unknown as Signer } : {}),
     },
     chainId: cfg().chain.id,
   };
