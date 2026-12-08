@@ -1,11 +1,11 @@
 import { getCurrentProfile } from "@/lib/supabase/current-user";
 import { pageMeta } from "@/lib/seo";
 import { FaucetClient } from "@/components/faucet/faucet-client";
-import { FaucetSignedOut } from "@/components/faucet/faucet-signed-out";
 import { faucetState } from "./state";
 
 // Test USDC faucet — testnet only, remove before mainnet (a cash top-up is a
-// sportsbook tactic). One screen, one action: top up, then come back later.
+// sportsbook tactic). No sign-in: paste a Rivaly wallet address. Signed in,
+// your own address is already filled in.
 
 export const metadata = pageMeta({
   title: "Test USDC faucet",
@@ -16,15 +16,10 @@ export const metadata = pageMeta({
 
 export default async function FaucetPage() {
   const me = await getCurrentProfile();
+  const mine = (me?.elysium ? me.evmWalletAddress : null) ?? null;
   return (
-    <main className="mx-auto flex min-h-[calc(100dvh-8rem)] max-w-md flex-col px-4 pb-12 pt-6 md:pt-16">
-      {!me ? (
-        <FaucetSignedOut />
-      ) : !me.elysium ? (
-        <FaucetClient state={null} />
-      ) : (
-        <FaucetClient state={await faucetState(me.id)} />
-      )}
+    <main className="mx-auto flex min-h-[calc(100dvh-8rem)] max-w-md flex-col px-4 pb-12 pt-6 md:pt-14">
+      <FaucetClient initial={await faucetState(mine)} myWallet={mine} />
     </main>
   );
 }

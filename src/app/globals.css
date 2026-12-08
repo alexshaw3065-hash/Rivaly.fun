@@ -988,51 +988,85 @@ html[data-arena-tab]:not([data-arena-tab="feed"]) .arena-fab {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--yes) 25%, transparent);
 }
 
-/* Faucet mascot (components/faucet/faucet-mascot.tsx). The token lives in the
-   mark's centre; giving one, it swells into a coin and is flicked up into the
-   balance, then a new spot grows back. Blinks now and then while idle. */
-.faucet-mascot .faucet-eye,
-.faucet-mascot .faucet-token,
-.faucet-mascot .faucet-token-regrow {
+/* Faucet referee (components/faucet/referee.tsx). Breathes and blinks while
+   idle; giving, the right arm dips to the pouch and tosses a coin up into the
+   balance; asleep, the head tips and a "z" drifts; empty, a shrug. Poses are
+   plain transforms that ease between moods. */
+.referee .ref-body,
+.referee .ref-head,
+.referee .ref-eye,
+.referee .ref-arm-l,
+.referee .ref-arm-r,
+.referee .ref-coin,
+.referee .ref-cap,
+.referee .ref-zs {
   transform-box: view-box;
 }
-.faucet-token-mark {
+.referee .ref-coin {
   opacity: 0;
 }
+.referee.mood-empty .ref-hand-l,
+.referee.mood-empty .ref-hand-r {
+  transform: translateY(-16px);
+}
+.referee.mood-giving .ref-hand-r {
+  transform: translateY(-10px);
+}
+.referee.mood-asleep .ref-head {
+  transform: rotate(-7deg);
+}
+.referee.mood-empty .ref-arm-l {
+  transform: rotate(112deg);
+}
+.referee.mood-empty .ref-arm-r {
+  transform: rotate(-112deg);
+}
 @media (prefers-reduced-motion: no-preference) {
-  .faucet-mascot:not(.is-giving) .faucet-eye {
-    animation: faucet-blink 5.4s infinite;
+  .referee .ref-head,
+  .referee .ref-arm-l,
+  .referee .ref-arm-r,
+  .referee .ref-hand-l,
+  .referee .ref-hand-r {
+    transition: transform 380ms var(--ease-out);
   }
-  .faucet-mascot.is-giving .faucet-token {
-    animation: faucet-give 1000ms var(--ease-out) forwards;
+  .referee.mood-idle .ref-body {
+    animation: ref-breathe 3.6s ease-in-out infinite;
   }
-  .faucet-mascot.is-giving .faucet-token-mark {
-    animation: faucet-mark 1000ms linear forwards;
+  .referee.mood-idle .ref-eye,
+  .referee.mood-empty .ref-eye {
+    animation: ref-blink 5.2s infinite;
   }
-  .faucet-mascot.is-giving .faucet-token-regrow {
-    animation: faucet-regrow 1000ms var(--ease-out) forwards;
+  .referee.mood-giving .ref-arm-r {
+    animation: ref-toss 1000ms var(--ease-out) forwards;
+  }
+  .referee.mood-giving .ref-coin {
+    animation: ref-coin 1000ms var(--ease-out) forwards;
+  }
+  .referee.mood-asleep .ref-zs {
+    animation: ref-z 2.8s ease-in-out infinite;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .faucet-mascot.is-giving .faucet-token {
-    opacity: 0;
-  }
+@keyframes ref-breathe {
+  0%, 100% { transform: scale(1, 1); }
+  50% { transform: scale(1.008, 1.018); }
 }
-@keyframes faucet-blink {
-  0%, 93%, 100% { transform: scaleY(1); }
-  95% { transform: scaleY(0.12); }
+@keyframes ref-blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  94% { transform: scaleY(0.1); }
 }
-@keyframes faucet-give {
-  0% { transform: translateY(0) scale(1); opacity: 1; }
-  32% { transform: translateY(0) scale(2.7); opacity: 1; }
-  44% { transform: translateY(4px) scale(2.6); opacity: 1; }
-  100% { transform: translateY(-150px) scale(1.4); opacity: 0; }
+@keyframes ref-toss {
+  0% { transform: rotate(0deg); }
+  28% { transform: rotate(14deg); }
+  55% { transform: rotate(-130deg); }
+  100% { transform: rotate(-20deg); }
 }
-@keyframes faucet-mark {
-  0%, 22% { opacity: 0; }
-  34%, 100% { opacity: 1; }
+@keyframes ref-coin {
+  0%, 40% { opacity: 0; transform: translate(0, 0) scale(0.6); }
+  50% { opacity: 1; transform: translate(-6px, -60px) scale(1); }
+  100% { opacity: 0; transform: translate(-40px, -190px) scale(1.25); }
 }
-@keyframes faucet-regrow {
-  0%, 72% { transform: scale(0); }
-  100% { transform: scale(1); }
+@keyframes ref-z {
+  0% { transform: translate(0, 4px); opacity: 0.4; }
+  50% { transform: translate(3px, -3px); opacity: 1; }
+  100% { transform: translate(0, 4px); opacity: 0.4; }
 }

@@ -1,12 +1,16 @@
 "use server";
 
-// Test USDC faucet (testnet only — remove before mainnet). Who's asking, then
-// the database decides (start_faucet_claim) and lib/grants/faucet.ts sends.
+// Test USDC faucet (testnet only — remove before mainnet). No sign-in: paste
+// your Rivaly wallet address. The database decides (start_faucet_claim: the
+// address must be a Rivaly account's Elysium wallet, cooldowns, a per-network
+// limit, the daily cap) and lib/grants/faucet.ts sends.
 
-import { createClient } from "@/lib/supabase/server";
+import { createHash } from "node:crypto";
+import { headers } from "next/headers";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { elysiumCoversUser } from "@/lib/chain/switch";
 import { chainConfig } from "@/lib/chain/config";
+import { evmAddress } from "@/lib/chain/stake-flow";
 import { elysiumGrantsReady } from "@/lib/grants/signup-elysium";
 import { sendFaucetClaim } from "@/lib/grants/faucet";
 import { faucetState, type FaucetState } from "./state";
@@ -15,35 +19,45 @@ export type ClaimResult = { ok: true; cents: number; state: FaucetState } | { ok
 
 const REASONS: Record<string, string> = {
   faucet_off: "The faucet is closed right now.",
-  no_wallet: "Your wallet isn't ready yet — reopen the app and try again.",
+  unknown_wallet: "That isn't a Rivaly wallet yet. Sign up, then paste the address from your Wallet page.",
   restricted: "This account can't use the faucet.",
-  cooldown: "You've already topped up. Come back when the timer's done.",
+  cooldown: "This wallet has already topped up. Come back when the timer's done.",
+  ip_limit: "That's the most top-ups for one network today. Try again tomorrow.",
   daily_cap: "The faucet's dry for today. Back tomorrow.",
 };
 
-export async function claimFaucet(): Promise<ClaimResult> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { ok: false, error: "Sign in to top up.", state: null };
+/** The caller's network, hashed with a server secret: limits per network without keeping IPs. */
+async function networkHash(): Promise<string> {
+  const h = await headers();
+  const ip = (h.get("x-forwarded-for") ?? h.get("x-real-ip") ?? "unknown").split(",")[0].trim();
+  const secret = process.env.ADMIN_SESSION_SECRET ?? process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
+  return createHash("sha256").update(`faucet:${ip}:${secret}`).digest("hex").slice(0, 32);
+}
+
+export async function claimFaucet(address: string): Promise<ClaimResult> {
+  const wallet = evmAddress(String(address).trim());
+  if (!wallet) return { ok: false, error: "That doesn't look like a wallet address (0x…).", state: null };
+  if (!chainConfig() || !elysiumGrantsReady()) return { ok: false, error: "The faucet isn't running right now.", state: null };
+
   const admin = createAdminClient();
-  if (!chainConfig() || !elysiumGrantsReady() || !(await elysiumCoversUser(admin, user.id).catch(() => false))) {
-    return { ok: false, error: "The faucet isn't open for your account yet.", state: null };
+  // Only wallets the Elysium switch covers: while it's admins-only, only theirs.
+  const { data: owner } = await admin.from("profiles").select("id").ilike("evm_wallet_address", wallet).limit(2);
+  const rows = (owner ?? []) as { id: string }[];
+  if (rows.length === 1 && !(await elysiumCoversUser(admin, rows[0].id).catch(() => false))) {
+    return { ok: false, error: "The faucet opens for everyone when testnet does.", state: await faucetState(wallet) };
   }
 
-  const { data, error } = await admin.rpc("start_faucet_claim", { p_user: user.id });
-  const row = (data as { id: string; wallet: string; cents: number }[] | null)?.[0];
+  const { data, error } = await admin.rpc("start_faucet_claim", { p_wallet: wallet, p_ip_hash: await networkHash() });
+  const row = (data as { id: string; user_id: string; wallet: string; cents: number }[] | null)?.[0];
   if (error || !row) {
     const reason = Object.keys(REASONS).find((k) => error?.message.includes(k));
-    return { ok: false, error: reason ? REASONS[reason] : "Couldn't top up — try again.", state: await faucetState(user.id) };
+    return { ok: false, error: reason ? REASONS[reason] : "Couldn't top up — try again.", state: await faucetState(wallet) };
   }
 
   const cents = Number(row.cents);
-  const result = await sendFaucetClaim(admin, { id: row.id, userId: user.id, wallet: row.wallet, cents });
-  const state = await faucetState(user.id);
+  const result = await sendFaucetClaim(admin, { id: row.id, userId: row.user_id, wallet: row.wallet, cents });
+  const state = await faucetState(wallet);
   if (result === "low_balance") return { ok: false, error: "The faucet's being refilled. Try again in a bit.", state };
   if (result === "failed") return { ok: false, error: "That top-up didn't go through — nothing was sent. Try again.", state };
-  // "pending": queued and on its way; the cron finishes it.
   return { ok: true, cents, state };
 }
