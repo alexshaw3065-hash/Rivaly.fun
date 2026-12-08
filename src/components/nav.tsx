@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { AppPreloader } from "./app-preloader";
 import { usePathname } from "next/navigation";
-import { RivalyMark, RivalyWordmark } from "./rivaly-wordmark";
+import { RivalyLogo, RivalyMark } from "./rivaly-wordmark";
 import { ColosseumIcon, HomeIcon, PersonIcon, SearchIcon } from "./icons";
 import { Avatar } from "./avatar";
 import { TopBarIcons } from "./top-bar-icons";
@@ -133,7 +133,7 @@ export function Nav({ children }: { children: ReactNode }) {
       >
         <div className="flex items-center gap-3 py-3 pl-6 pr-4">
           <Link href="/" className="shrink-0">
-            <RivalyWordmark height={24} />
+            <RivalyLogo height={30} />
           </Link>
           <div className="ml-auto flex shrink-0 items-center gap-2">
             <TopBarIcons walletBordered />
