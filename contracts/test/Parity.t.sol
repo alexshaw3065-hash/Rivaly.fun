@@ -8,7 +8,9 @@ import {RivalyRooms} from "../src/RivalyRooms.sol";
 /// (src/lib/settlement/payouts.ts) says, to the cent. The cases are random
 /// rooms settled by the TypeScript itself: generate them first with
 ///   node contracts/script/parity-cases.ts
-/// Each file holds 1,000 rooms; 10 files = 10,000 rooms.
+/// Each file holds 1,000 rooms; 10 files = 10,000 rooms. Run with the parity
+/// profile (raised gas and memory caps, see foundry.toml):
+///   FOUNDRY_PROFILE=parity forge test --match-contract ParityTest
 contract ParityTest is Base {
     uint256 internal constant PEOPLE = 120;
     User[] internal people;

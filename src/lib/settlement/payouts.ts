@@ -23,6 +23,15 @@ export interface PlannedPayout {
  * paid out. A void room, or one where nobody backed the winning side, refunds
  * every stake in full.
  */
+/**
+ * floor(a × b ÷ c) in exact whole numbers. Plain JS numbers stop being exact
+ * past 2^53, so stake × pool in a big room (about $1M+) could round a cent
+ * low; the on-chain contract does this maths exactly, and so must we.
+ */
+function mulDiv(a: number, b: number, c: number): number {
+  return Number((BigInt(a) * BigInt(b)) / BigInt(c));
+}
+
 export function planPayouts(entries: StakeEntry[], outcome: Outcome | "void"): PlannedPayout[] {
   const pool = entries.reduce((s, e) => s + e.amountCents, 0);
   const winners = outcome === "void" ? [] : entries.filter((e) => e.side === outcome);
@@ -35,7 +44,7 @@ export function planPayouts(entries: StakeEntry[], outcome: Outcome | "void"): P
   const shares = new Map<string, number>();
   let paid = 0;
   for (const w of winners) {
-    const share = Math.floor((w.amountCents * pool) / winningTotal);
+    const share = mulDiv(w.amountCents, pool, winningTotal);
     shares.set(w.id, share);
     paid += share;
   }
@@ -86,14 +95,14 @@ export function planSettlement(entries: StakeEntry[], outcome: Outcome | "void",
 
   const profitCents = pool - winningTotal;
   const bps = (n: number) => Math.max(0, Math.min(Math.floor(n), 2500)); // never more than 25% each, whatever's stored
-  const rivalyCents = Math.floor((profitCents * bps(rates.rivalyBps)) / 10_000);
-  const hostCents = Math.floor((profitCents * bps(rates.hostBps)) / 10_000);
+  const rivalyCents = mulDiv(profitCents, bps(rates.rivalyBps), 10_000);
+  const hostCents = mulDiv(profitCents, bps(rates.hostBps), 10_000);
   const distributable = pool - rivalyCents - hostCents;
 
   const shares = new Map<string, number>();
   let paid = 0;
   for (const w of winners) {
-    const share = Math.floor((w.amountCents * distributable) / winningTotal);
+    const share = mulDiv(w.amountCents, distributable, winningTotal);
     shares.set(w.id, share);
     paid += share;
   }

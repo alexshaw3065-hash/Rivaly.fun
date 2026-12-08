@@ -30,6 +30,13 @@ runs = 100_000
 runs = 4_096
 depth = 500
 
+# The 10,000-room parity check (test/Parity.t.sol) runs 1,000 rooms per test,
+# far past the default gas and memory caps:
+#   FOUNDRY_PROFILE=parity forge test --match-contract ParityTest
+[profile.parity]
+gas_limit = "18446744073709551615"
+memory_limit = 8589934592
+
 [profile.default.lint]
 # block-timestamp: kick-off, expiry and the 30-minute correction window are time
 # rules by design. The sequencer sets block times; the app keeps a 60-second

@@ -94,4 +94,15 @@ describe("planSettlement (fees on winners' profit)", () => {
     const plan = planSettlement([e("a", "yes", 1000), e("b", "no", 1000)], "yes", { rivalyBps: 9000, hostBps: 0 });
     assert.equal(plan.rivalyCents, 250);
   });
+  it("stays exact in a huge room (stake × pool past 2^53) — matches the contract to the cent", () => {
+    // From the contract parity check: everyone on one side, so each gets exactly their stake back.
+    const stakes = [
+      4800, 585422, 2007, 3733, 4272, 3483, 3608, 797, 23011028, 6300, 925, 400, 835595, 54662245, 1141, 3155, 2006, 3428, 1391, 69620765, 334, 22612952, 14700, 10000, 893, 502879, 207, 9700, 1931,
+    ];
+    const entries: StakeEntry[] = stakes.map((c, i) => ({ id: `s${i}`, side: "yes", amountCents: c }));
+    const plan = planSettlement(entries, "yes", { rivalyBps: 300, hostBps: 200 });
+    assert.deepEqual(plan.payouts.map((p) => p.cents), stakes);
+    assert.equal(plan.rivalyCents + plan.hostCents, 0);
+    assert.deepEqual(planPayouts(entries, "yes").map((p) => p.cents), stakes);
+  });
 });
