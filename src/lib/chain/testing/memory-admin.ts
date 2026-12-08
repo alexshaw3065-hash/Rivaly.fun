@@ -61,6 +61,12 @@ class Query implements PromiseLike<Result> {
     this.filters.push((r) => vs.includes(r[col]));
     return this;
   }
+  /** SQL LIKE with % wildcards only. */
+  like(col: string, pattern: string) {
+    const re = new RegExp("^" + pattern.split("%").map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".*") + "$");
+    this.filters.push((r) => typeof r[col] === "string" && re.test(r[col] as string));
+    return this;
+  }
   lt(col: string, v: string) {
     this.filters.push((r) => String(r[col]) < v);
     return this;

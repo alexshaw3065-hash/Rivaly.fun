@@ -16,6 +16,7 @@ import type { createAdminClient } from "@/lib/supabase/admin";
 import { chainConfig, type ChainConfig } from "./config.ts";
 import { processQueue, settleJob, type QueueDeps, type QueueStore, type Signer, type TxRow } from "./queue.ts";
 import { SupabaseQueueStore } from "./queue-store.ts";
+import { payRoomOnChain } from "./rooms.ts";
 import { ChainError, chainReader, roleConfigured, signerFor, verifyUserSignature } from "./server.ts";
 import {
   draftFromJson,
@@ -98,6 +99,14 @@ export function elysiumRoomOf(intent: Pick<IntentLike, "kind" | "room_id" | "pay
 const stakeKey = (intentId: string) => `stake:${intentId}`;
 const refundKey = (intentId: string) => `stake_refund:${intentId}`;
 
+// How close to kick-off (the room's on-chain lock) a stake may still go in.
+// Sending stops 90s before: a stake that lands and then can't be recorded is
+// refunded with time to spare (refunds are refused from 30s before lock).
+// Preparing stops 150s before, so there's a minute to sign what was prepared.
+export const SEND_CUTOFF_SECONDS = 90;
+export const PREPARE_CUTOFF_SECONDS = 150;
+const REFUND_CUTOFF_SECONDS = 30;
+
 // ── Terms ─────────────────────────────────────────────────────────────────
 
 /** A new room's terms: fixed now, and signed identically by every stake in it. */
@@ -156,6 +165,7 @@ export async function walletCents(wallet: Address): Promise<number> {
 
 /** What the intent stores and what the browser gets to sign. */
 export async function prepareElysium(wallet: Address, terms: RoomTerms) {
+  if (terms.lockAt - Date.now() / 1000 < PREPARE_CUTOFF_SECONDS) throw new StakeError("stakes are locked");
   const draft = await draftStake(chainReader(), cfg(), wallet, terms);
   const json = draftToJson(draft);
   return {
@@ -208,6 +218,7 @@ export async function submitElysium(admin: Admin, userId: string, intent: Intent
     return fail(admin, intent.id, "Couldn't send the stake — try again.");
   }
   if (Number(draft.transfer.deadline) <= Date.now() / 1000) return fail(admin, intent.id, "That stake expired — tap again to retry.");
+  if (draft.terms.lockAt - Date.now() / 1000 < SEND_CUTOFF_SECONDS) return fail(admin, intent.id, DB_ERRORS.stakes_closed);
 
   const msgs = stakeMessages(draft);
   const sigOk =
@@ -278,7 +289,9 @@ async function afterStakeTx(admin: Admin, userId: string, intent: IntentLike, dr
       ok: false,
       error: refunded
         ? `${reason} Your $${(intent.amount_cents / 100).toFixed(2)} is on its way back to your wallet.`
-        : `${reason} Kick-off has passed, so your stake stays in the match and is paid out with it.`,
+        : intent.kind === "create"
+          ? `${reason} Your $${(intent.amount_cents / 100).toFixed(2)} will be returned to your wallet automatically within the hour.`
+          : `${reason} Kick-off has passed, so your stake stays in the match and is paid out with it.`,
     };
   }
 
@@ -294,7 +307,7 @@ async function afterStakeTx(admin: Admin, userId: string, intent: IntentLike, dr
  * when it's too late to refund. The queue delivers it even if this request dies.
  */
 async function refundElysium(admin: Admin, intent: IntentLike, draft: StakeDraft): Promise<boolean> {
-  if (Date.now() / 1000 >= draft.terms.lockAt - 30) {
+  if (Date.now() / 1000 >= draft.terms.lockAt - REFUND_CUTOFF_SECONDS) {
     await admin.from("stake_intents").update({ status: "failed", error: "paid_by_settlement" }).eq("id", intent.id);
     return false;
   }
@@ -361,4 +374,55 @@ export async function recoverElysiumStakes(admin: Admin): Promise<number> {
     if (res && !("pending" in res && res.pending)) handled++;
   }
   return handled;
+}
+
+/**
+ * A new room's stake that landed on chain but whose room the database never
+ * recorded, and that couldn't be refunded before kick-off (or whose refund
+ * failed): nothing else would ever pay it, because settlement only visits
+ * rooms in the database. The resolver voids the room on chain and, after the
+ * usual 30-minute window, everyone in it gets their stake back. Safe to run
+ * every minute: each step is keyed and skipped once the chain shows it.
+ * A join needs none of this: its room exists, and settlement pays every stake
+ * the contract holds.
+ */
+export async function returnUnrecordedRooms(admin: Admin, nowSeconds = Math.floor(Date.now() / 1000)): Promise<number> {
+  if (!elysiumReady() || !roleConfigured("resolver")) return 0;
+  const deps = queueDeps(admin);
+  const cols = "id, kind, room_id, payload, wallet_address, amount_cents, error";
+
+  // Refunds that were queued: finished ones are recorded; failed ones fall to the void below.
+  const { data: queued } = await admin.from("stake_intents").select(cols).eq("status", "failed").like("error", "refund_queued:%").limit(50);
+  for (const intent of (queued ?? []) as (IntentLike & { error: string })[]) {
+    const row = await deps.store.byKey(refundKey(intent.id));
+    if (!row || row.status === "queued" || row.status === "sent") continue;
+    const error = row.status === "confirmed" ? `refunded:${row.tx_hash}` : "paid_by_settlement";
+    await admin.from("stake_intents").update({ error }).eq("id", intent.id).eq("error", intent.error);
+  }
+
+  const { data } = await admin.from("stake_intents").select(cols).eq("status", "failed").eq("kind", "create").eq("error", "paid_by_settlement").limit(50);
+  let returned = 0;
+  for (const intent of (data ?? []) as IntentLike[]) {
+    const roomId = elysiumRoomOf(intent);
+    if (!roomId) continue;
+    // Recorded after all (a racing request wrote it): settlement pays it like any room.
+    const { data: room } = await admin.from("rooms").select("id").eq("id", roomId).maybeSingle();
+    if (room) {
+      await admin.from("stake_intents").update({ error: "room_recorded" }).eq("id", intent.id);
+      continue;
+    }
+    const res = await payRoomOnChain(deps, cfg(), roomId, "void", nowSeconds).catch((e) => {
+      console.error(`[settlement] unrecorded elysium room ${roomId}:`, e instanceof Error ? e.message : e);
+      return null;
+    });
+    if (!res || res.state === "waiting") continue;
+    const staker = evmAddress(intent.wallet_address);
+    const tx = res.state === "paid" && staker ? res.paid.get(staker)?.tx : undefined;
+    await admin
+      .from("stake_intents")
+      .update({ error: res.state === "no_room" ? "never_landed" : tx ? `returned:${tx}` : "returned" })
+      .eq("id", intent.id);
+    returned++;
+  }
+  return returned;
 }

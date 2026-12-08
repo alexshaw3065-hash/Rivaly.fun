@@ -20,7 +20,7 @@ import { payProgramRoom } from "./settle-program";
 import { payElysiumRoom } from "./settle-elysium";
 import { programRoomOf, refundProgramStake } from "@/lib/escrow/program-recovery";
 import { readChainRoom } from "@/lib/escrow/program";
-import { elysiumRoomOf, recoverElysiumStakes } from "@/lib/chain/stake-flow";
+import { elysiumRoomOf, recoverElysiumStakes, returnUnrecordedRooms } from "@/lib/chain/stake-flow";
 import { recoverElysiumClaims } from "@/lib/chain/fees";
 
 type Admin = ReturnType<typeof createAdminClient>;
@@ -403,6 +403,7 @@ export async function settleDueRooms(budgetMs = 45_000): Promise<SettleRunResult
     }));
   await recoverClaims(admin).catch((e) => console.error("[settlement] claim recovery:", e instanceof Error ? e.message : e));
   await recoverElysiumClaims(admin).catch((e) => console.error("[settlement] elysium claim recovery:", e instanceof Error ? e.message : e));
+  await returnUnrecordedRooms(admin).catch((e) => console.error("[settlement] elysium unrecorded rooms:", e instanceof Error ? e.message : e));
 
   // Reconciliation: escrow must always hold at least what open rooms owe.
   const { data: owed } = await admin

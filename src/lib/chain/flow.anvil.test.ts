@@ -31,6 +31,7 @@ import {
   newRoomTerms,
   prepareElysium,
   recoverElysiumStakes,
+  returnUnrecordedRooms,
   setQueueStoreForTests,
   submitElysium,
 } from "./stake-flow.ts";
@@ -227,14 +228,61 @@ describe("Elysium flows with the database (in memory) and a local chain", { skip
     assert.equal(entriesOf(c.terms.roomUuid).length, 1);
   });
 
-  it("the database refuses the entry right at kick-off: the stake stays in and settlement pays it", async () => {
+  it("stakes too close to kick-off are refused before any money moves", async () => {
     const host = await newUser();
-    db.failNext("create_room_with_stake", "match_not_found");
-    const c = await createRoom(host, "yes", 1_000, 20); // kick-off in 20s: inside the 30s refund cut-off
-    assert.equal(c.res.ok, false);
-    assert.match(!c.res.ok ? c.res.error : "", /stays in the match/);
-    assert.equal(intentRow(c.intent.id).error, "paid_by_settlement");
-    assert.equal((await readPosition(reader, cfg, c.terms.roomUuid, host.account.address)).status, "active");
+    const before = await usdc(host.account.address);
+    // Under 150s to kick-off: not even prepared.
+    const soon = new Date(((await chainNow()) + 120) * 1000).toISOString();
+    await assert.rejects(prepareElysium(host.account.address, newRoomTerms(host.account.address, soon, 300, 200, "yes", 1_000)), /stakes are locked/);
+
+    // Prepared in time, signed too late (under 90s left): never sent.
+    const kickoff = new Date(((await chainNow()) + 200) * 1000).toISOString();
+    const terms = newRoomTerms(host.account.address, kickoff, 300, 200, "yes", 1_000);
+    const p = await prepare(host, "create", terms, createPayload(terms));
+    await warp(150);
+    const res = await submitElysium(admin, host.id, p.intent, p.sigs);
+    assert.equal(res.ok, false);
+    assert.match(!res.ok ? res.error : "", /Stakes are closed/);
+    assert.equal(await store.byKey(`stake:${p.intent.id}`), null, "never queued");
+    assert.equal(await usdc(host.account.address), before);
+  });
+
+  it("a new room's stake the database never recorded is returned by the settlement job", async () => {
+    const host = await newUser();
+    const before = await usdc(host.account.address);
+    const kickoff = new Date(((await chainNow()) + 3_600) * 1000).toISOString();
+
+    // The stake landed, then the request died before the room was written...
+    const t = newRoomTerms(host.account.address, kickoff, 300, 200, "yes", 1_000);
+    const p = await prepare(host, "create", t, createPayload(t));
+    const row = await settleJob(deps(), { key: `stake:${p.intent.id}`, role: "relayer", kind: "stake", to: cfg.rooms, data: encodeStakeCall(p.draft, p.sigs) });
+    assert.equal(row.status, "confirmed");
+    assert.equal(await usdc(host.account.address), before - 1_000);
+
+    // ...and recovery only found it after kick-off: the database won't take the room, and it's too late to refund.
+    await warp(3_700);
+    intentRow(p.intent.id).created_at = new Date(Date.now() - 10 * 60_000).toISOString();
+    await recoverElysiumStakes(admin);
+    assert.deepEqual([intentRow(p.intent.id).status, intentRow(p.intent.id).error], ["failed", "paid_by_settlement"]);
+    assert.equal(db.rows("rooms").some((r) => r.id === t.roomUuid), false);
+
+    // A queued refund that was refused by the chain falls to the same sweep.
+    const t2 = newRoomTerms(host.account.address, new Date(((await chainNow()) + 3_600) * 1000).toISOString(), 300, 200, "no", 1_000);
+    const q = await prepare(host, "create", t2, createPayload(t2));
+    const refund = await store.insertIfAbsent(fakeRow(`stake_refund:${q.intent.id}`));
+    await store.update(refund.id, refund.updated_at, { status: "reverted", nonce: 7, tx_hash: `0x${"cd".repeat(32)}` });
+    Object.assign(intentRow(q.intent.id), { status: "failed", error: `refund_queued:stake_refund:${q.intent.id}` });
+
+    // The sweep voids the room on chain; after the 30-minute window the stake comes back.
+    assert.equal(await returnUnrecordedRooms(admin, await chainNow()), 1, "the refused refund's room never had a stake");
+    assert.equal(intentRow(q.intent.id).error, "never_landed");
+    assert.equal(intentRow(p.intent.id).error, "paid_by_settlement", "void posted, window open");
+    await warp(31 * 60);
+    assert.equal(await returnUnrecordedRooms(admin, await chainNow()), 1);
+    assert.match(String(intentRow(p.intent.id).error), /^returned:0x[0-9a-f]{64}$/);
+    assert.equal(await usdc(host.account.address), before, "every cent back");
+    assert.equal(await returnUnrecordedRooms(admin, await chainNow()), 0, "nothing left to do");
+    assert.ok((await contractBooks()).solvent);
   });
 
   it("a tampered draft or a wrong signature is refused before anything is sent", async () => {
