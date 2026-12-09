@@ -1,16 +1,11 @@
-import { PublicKey } from "@solana/web3.js";
-import { readBalancesAt } from "@/lib/wallet/balances";
-import { PUBLIC_RPC_URL } from "@/lib/wallet/solana-rpc";
 import { chainConfig } from "@/lib/chain/config";
 import { chainReader } from "@/lib/chain/server";
 import { usdcCents } from "@/lib/chain/stakes";
 
-// Balance reads for the browser, through our Helius key (SOLANA_RPC_URL)
-// without ever sending that key to a browser. Deliberately narrow — one
-// question, "what does this address hold?", never a general RPC pass-through
-// someone could borrow the key with — and rate-limited per visitor. Falls
-// back to the public devnet RPC if Helius fails, so the worst case is the
-// old speed, never a missing balance. Balances are public on-chain anyway.
+// Balance reads for the browser: an Elysium wallet's Test USDC, read on the
+// server (it holds the chain settings). Deliberately narrow — one question,
+// "what does this address hold?", never a general RPC pass-through — and
+// rate-limited per visitor. Balances are public on-chain anyway.
 
 const PER_MINUTE = 60;
 const hits = new Map<string, { count: number; resetAt: number }>();
@@ -28,26 +23,13 @@ function limited(ip: string): boolean {
   return h.count > PER_MINUTE;
 }
 
-// An Elysium (0x) address: its Test USDC, read from the chain. It never needs
-// gas of its own (the relayer pays), so there's no second balance to show.
-async function readElysium(address: string) {
+// Its Test USDC, read from the chain. It never needs gas of its own (the
+// relayer pays), so there's no second balance to show.
+async function read(address: string) {
   const cfg = chainConfig();
   if (!cfg) throw new Error("Elysium isn't configured");
   const cents = await usdcCents(chainReader(), cfg, address as `0x${string}`);
   return { usdc: cents / 100, sol: 0 };
-}
-
-async function read(address: string) {
-  if (address.startsWith("0x")) return readElysium(address);
-  const helius = process.env.SOLANA_RPC_URL;
-  if (helius) {
-    try {
-      return await readBalancesAt(helius, address);
-    } catch {
-      // fall through to the public endpoint
-    }
-  }
-  return readBalancesAt(PUBLIC_RPC_URL, address);
 }
 
 export async function GET(request: Request) {
@@ -55,16 +37,8 @@ export async function GET(request: Request) {
   if (limited(ip)) return Response.json({ error: "slow down" }, { status: 429 });
 
   const address = new URL(request.url).searchParams.get("address") ?? "";
-  if (/^0x[0-9a-fA-F]{40}$/.test(address)) {
-    if (!chainConfig()) return Response.json({ error: "not available" }, { status: 400 });
-  } else {
-    try {
-      if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(address)) throw new Error();
-      new PublicKey(address);
-    } catch {
-      return Response.json({ error: "not a wallet address" }, { status: 400 });
-    }
-  }
+  if (!/^0x[0-9a-fA-F]{40}$/.test(address)) return Response.json({ error: "not a wallet address" }, { status: 400 });
+  if (!chainConfig()) return Response.json({ error: "not available" }, { status: 400 });
 
   // Several parts of a page asking at once share one read.
   let pending = inFlight.get(address);

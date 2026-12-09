@@ -44,7 +44,7 @@ function waitingFor(r: Room): string {
     case "verifying":
       return `Decided early (${r.pending_outcome?.toUpperCase()}) — 10-minute safety window, restarts on any correction`;
     case "settling":
-      return `Result ${r.resolved_outcome?.toUpperCase()} — payouts being sent and confirmed on Solana`;
+      return `Result ${r.resolved_outcome?.toUpperCase()} — payouts being sent and confirmed on Elysium`;
     case "stuck":
       return "No result a day after kickoff — check the match's data, or void & refund";
     default:
@@ -144,13 +144,13 @@ async function Failed() {
 
 function TrustFlow() {
   const steps: [string, string][] = [
-    ["1 · Stakes lock at kickoff", "Every stake is a Solana transfer into escrow, recorded with its signature. At kickoff the room goes live and takes no more stakes."],
+    ["1 · Stakes lock at kickoff", "Every stake is held by the RivalyRooms contract on Elysium, recorded with its transaction. At kickoff the room goes live and takes no more stakes."],
     ["2 · The match is scored", "Premier League and NFL: TxLINE streams every event, backfilled from snapshots after any reconnect. UCL, La Liga, Bundesliga, Serie A, Ligue 1, MLS: Big Balls, polled only while a match with money on it is live."],
     ["3 · The room's rule reads the facts", "Each room stores the exact rule for its claim (e.g. total goals over 2.5). The same resolver decides every room — the admin screens call it too, never a copy."],
     ["4 · Early results wait", "A claim decided before full time (the 3rd goal of an Over 2.5) is held for a 10-minute safety window. Any correction — VAR, a goal taken back — restarts it."],
     ["5 · Full time is confirmed", "TxLINE: the final-whistle record. Big Balls: the same finished score must hold for 5 minutes before it counts (it's the only source for those leagues)."],
-    ["6 · Payouts are idempotent", "Winners are paid pro rata from escrow; each batch's signature is written before it's sent, so a crash or retry can never pay twice. Fees (3% Rivaly + 2% host, of winners' profit only) stay in escrow until claimed."],
-    ["7 · Everything is checkable", "Every stake, payout, claim and withdrawal links to its Solana transaction. Escrow is reconciled against what it owes on every settlement run."],
+    ["6 · Payouts are idempotent", "The result is posted on chain and winners are paid pro rata by the contract; every transaction goes through a queue keyed so a crash or retry can never pay twice. Fees (3% Rivaly + 2% host, of winners' profit only) stay in the contract until claimed."],
+    ["7 · Everything is checkable", "Every stake, payout, claim and withdrawal links to its Elysium transaction. System checks the contract holds at least what it owes, and that each open room matches it."],
     ["8 · When data never comes", "Postponed or cancelled matches refund everyone automatically. A room still undecided a day after kickoff shows as Stuck here — an admin checks it and voids & refunds (audited)."],
   ];
   return (

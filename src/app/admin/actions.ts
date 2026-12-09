@@ -1,13 +1,12 @@
 "use server";
 
-import { PROGRAM_MAX_TOTAL_FEE_BPS } from "@/lib/escrow/program";
+import { MAX_TOTAL_FEE_BPS } from "@/lib/chain/stakes";
 import { revalidatePath } from "next/cache";
 import { adminForAction } from "@/lib/admin/guard";
 import { recordAdminAction } from "@/lib/admin/audit";
 import { db, eventContext, loadEvents } from "@/lib/admin/data";
 import { describeEvent, type EventLine } from "@/lib/admin/events";
 import { settleRoom } from "@/lib/settlement/settle";
-import { escrowConfigured, sendSignedBatch, signPayoutBatch } from "@/lib/escrow/escrow";
 import { collectElysiumTreasury } from "@/lib/chain/fees";
 
 // Every admin action: the role is re-checked here on the server, a reason
@@ -201,18 +200,18 @@ export async function setFeatureFlag(key: string, enabled: boolean, reason: stri
   return { ok: true, message: `${key.replaceAll("_", " ")} is ${enabled ? "ON" : "off"}.` };
 }
 
-const SOLANA_ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+const EVM_ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 
 export async function updateFees(input: { enabled: boolean; rivalyBps: number; hostBps: number; wallet: string; reason: string }): Promise<ActionResult> {
   const me = await adminForAction("owner");
   if ("error" in me) return fail(me.error);
   if (needReason(input.reason)) return fail("Add a reason.");
-  // The on-chain program refuses rooms whose fees together pass 6%.
+  // RivalyRooms refuses rooms whose fees together pass 6%.
   const ok = (n: number) => Number.isInteger(n) && n >= 0;
-  if (!ok(input.rivalyBps) || !ok(input.hostBps) || input.rivalyBps + input.hostBps > PROGRAM_MAX_TOTAL_FEE_BPS)
+  if (!ok(input.rivalyBps) || !ok(input.hostBps) || input.rivalyBps + input.hostBps > MAX_TOTAL_FEE_BPS)
     return fail("Rivaly's and the host's fees together can be at most 6% of the winners' profit.");
   const wallet = input.wallet.trim();
-  if (wallet && !SOLANA_ADDRESS.test(wallet)) return fail("That isn't a Solana address.");
+  if (wallet && !EVM_ADDRESS.test(wallet)) return fail("That isn't an Elysium (0x…) address.");
   const { data: before } = await db().from("platform_settings").select("fees_enabled, rivaly_fee_bps, host_fee_bps, fee_wallet").eq("id", true).maybeSingle();
   const after = { fees_enabled: input.enabled, rivaly_fee_bps: input.rivalyBps, host_fee_bps: input.hostBps, fee_wallet: wallet || null };
   const { error } = await db().from("platform_settings").update({ ...after, updated_at: new Date().toISOString() }).eq("id", true);
@@ -275,42 +274,6 @@ export async function updateFaucet(input: { enabled: boolean; dollars: string; c
 }
 
 // ── Money out: Rivaly's fees ─────────────────────────────────────────
-
-export async function withdrawRivalyFees(reason: string): Promise<ActionResult> {
-  const me = await adminForAction("owner");
-  if ("error" in me) return fail(me.error);
-  if (needReason(reason)) return fail("Add a reason.");
-  if (!escrowConfigured()) return fail("Escrow isn't configured on this deployment.");
-  const { data: settings } = await db().from("platform_settings").select("fee_wallet").eq("id", true).maybeSingle();
-  const wallet = settings?.fee_wallet as string | null;
-  if (!wallet) return fail("Set Rivaly's fee wallet first.");
-  const { data: started, error } = await db().rpc("start_rivaly_withdrawal", { p_admin: me.userId, p_wallet: wallet });
-  if (error) {
-    if (error.message.includes("withdrawal_in_progress")) return fail("A withdrawal is already on its way.");
-    if (error.message.includes("nothing_to_withdraw")) return fail("Nothing to withdraw yet.");
-    return fail(error.message);
-  }
-  const claim = (Array.isArray(started) ? started[0] : started) as { claim_id: string; cents: number };
-  const cents = Number(claim.cents);
-  let signed;
-  try {
-    signed = await signPayoutBatch([{ to: wallet, cents }]);
-  } catch {
-    await db().from("fee_claims").update({ status: "failed" }).eq("id", claim.claim_id).eq("status", "pending");
-    return fail("Couldn't reach Solana — nothing was sent. Try again.");
-  }
-  await db().from("fee_claims").update({ status: "sent", payout_tx_signature: signed.signature, payout_valid_until_height: signed.lastValidBlockHeight }).eq("id", claim.claim_id);
-  await recordAdminAction({ adminId: me.userId, via: me.via, action: "withdraw_rivaly_fees", targetType: "fees", targetId: claim.claim_id, reason, after: { cents, wallet, signature: signed.signature } });
-  try {
-    await sendSignedBatch(signed);
-    await db().from("fee_claims").update({ status: "confirmed", confirmed_at: new Date().toISOString() }).eq("id", claim.claim_id);
-  } catch {
-    revalidatePath("/admin/finance");
-    return { ok: true, message: `$${(cents / 100).toFixed(2)} sent — still confirming on Solana (checked every minute).` };
-  }
-  revalidatePath("/admin/finance");
-  return { ok: true, message: `$${(cents / 100).toFixed(2)} withdrawn to ${wallet.slice(0, 4)}…${wallet.slice(-4)}.` };
-}
 
 /** Rivaly's fees from Elysium rooms: collected from the RivalyRooms contract to the treasury it names. */
 export async function collectElysiumRivalyFees(reason: string): Promise<ActionResult> {

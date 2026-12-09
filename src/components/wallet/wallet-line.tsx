@@ -3,14 +3,14 @@
 import { formatMoney } from "@/lib/mock-data";
 import { openQuickDeposit } from "@/lib/quick-deposit-store";
 
-// Circle's own devnet USDC faucet — where test money comes from while
-// Rivaly runs on Solana devnet (the mint in src/lib/wallet/constants.ts).
-const FAUCET_URL = "https://faucet.circle.com/";
+// Rivaly's own Test USDC faucet — where test money comes from while Rivaly
+// runs on the Elysium testnet. Remove with the faucet before mainnet.
+const FAUCET_URL = "/faucet";
 
 /**
  * "Wallet $X USDC", under the stake. When the stake doesn't fit,
  * the fix is right there: open the same receive sheet as the top-bar "+"
- * (address + QR), or go grab devnet USDC from the faucet. Renders nothing
+ * (address + QR), or go grab test USDC from the faucet. Renders nothing
  * for signed-out visitors — the primary button already says what's next.
  */
 export function WalletLine({
@@ -38,8 +38,8 @@ export function WalletLine({
       </p>
       {short && (
         <span className="flex items-center gap-3">
-          <a href={FAUCET_URL} target="_blank" rel="noopener noreferrer" className="hover-link text-caption text-secondary underline underline-offset-2">
-            Devnet faucet
+          <a href={FAUCET_URL} className="hover-link text-caption text-secondary underline underline-offset-2">
+            Free test USDC
           </a>
           <button
             type="button"

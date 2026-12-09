@@ -1,31 +1,17 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
-import { prepareStake, submitElysiumStake, submitStake, type StakeRequest, type SubmitResult } from "@/app/rooms/actions";
+import { prepareStake, submitElysiumStake, type StakeRequest, type SubmitResult } from "@/app/rooms/actions";
 import { useWallet } from "@/lib/wallet/wallet-context";
 import { useDynamicState } from "@/lib/wallet/dynamic-bridge";
 import { signStakeDraft } from "@/lib/chain/sign-stake";
 
-// The browser half of a gasless stake. The server builds the transfer; the
-// user's embedded wallet signs it behind Dynamic's own confirm screen (kept
-// on purpose — it shows the amount and destination before anything moves);
-// the server co-signs as fee payer and sends. `phase` is real progress, not
-// a timer, so the button can say exactly what's happening.
+// The browser half of a gasless stake. The server builds the stake's terms;
+// the user's embedded Elysium wallet signs them (no gas); the server checks
+// the signatures and places the stake through the relayer. `phase` is real
+// progress, not a timer, so the button can say exactly what's happening.
 
 export type StakePhase = "idle" | "preparing" | "confirm" | "locking" | "done";
-
-function fromBase64(b64: string): Uint8Array {
-  const bin = atob(b64);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
-
-function toBase64(bytes: Uint8Array): string {
-  let bin = "";
-  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-  return btoa(bin);
-}
 
 const short = (addr: string | null) => (addr ? `${addr.slice(0, 4)}…${addr.slice(-4)}` : "another wallet");
 
@@ -61,8 +47,8 @@ export function walletBlocker(
 }
 
 export function useStake() {
-  const { signingWallet, status, address, connectedAddress, reconnect } = useWallet();
-  // The Elysium wallet signs Elysium rooms' stakes (Phase 5); Solana rooms are unchanged.
+  const { status, address, connectedAddress, reconnect } = useWallet();
+  // The Elysium wallet signs every stake.
   const evmWallet = useDynamicState().wallets.find((w) => w.isEvm) ?? null;
   const [phase, setPhase] = useState<StakePhase>("idle");
   const busy = useRef(false);
@@ -70,7 +56,7 @@ export function useStake() {
   const stake = useCallback(
     async (req: StakeRequest): Promise<SubmitResult> => {
       if (busy.current) return { ok: false, error: "A stake is already on its way." };
-      if (!signingWallet || !signingWallet.isSolana) {
+      if (status !== "ready") {
         return { ok: false, error: walletBlocker(status, address, connectedAddress)?.hint || "Reconnect your wallet to stake." };
       }
       busy.current = true;
@@ -81,45 +67,26 @@ export function useStake() {
           setPhase("idle");
           return prep;
         }
-        if (!("transactionBase64" in prep)) {
-          // An Elysium room: the wallet signs the prepared stake (no gas), the
-          // server checks it and places it through the relayer.
-          if (!evmWallet?.signTypedData) {
-            setPhase("idle");
-            return { ok: false, error: "Your wallet is still being set up — try again in a moment." };
-          }
-          const expected =
-            req.kind === "create"
-              ? { side: req.room.side, amountCents: req.room.stakeCents, signer: evmWallet.address }
-              : { side: req.side, amountCents: req.amountCents, signer: evmWallet.address };
-          setPhase("confirm");
-          let sigs;
-          try {
-            sigs = await signStakeDraft(prep.draft, expected as Parameters<typeof signStakeDraft>[1], evmWallet.signTypedData);
-          } catch {
-            setPhase("idle");
-            return { ok: false, error: "Stake cancelled — nothing was sent." };
-          }
-          setPhase("locking");
-          const res = await submitElysiumStake(prep.intentId, sigs);
-          setPhase(res.ok ? "done" : "idle");
-          return res;
+        // The wallet signs the prepared stake (no gas), the
+        // server checks it and places it through the relayer.
+        if (!evmWallet?.signTypedData) {
+          setPhase("idle");
+          return { ok: false, error: "Your wallet is still being set up — try again in a moment." };
         }
-
+        const expected =
+          req.kind === "create"
+            ? { side: req.room.side, amountCents: req.room.stakeCents, signer: evmWallet.address }
+            : { side: req.side, amountCents: req.amountCents, signer: evmWallet.address };
         setPhase("confirm");
-        let signedBase64: string;
+        let sigs;
         try {
-          // Solana's transaction code loads only when someone actually stakes.
-          const [{ Transaction }, signer] = await Promise.all([import("@solana/web3.js"), signingWallet.getSigner()]);
-          const signed = await signer.signTransaction(Transaction.from(fromBase64(prep.transactionBase64)));
-          signedBase64 = toBase64(signed.serialize({ requireAllSignatures: false, verifySignatures: false }));
+          sigs = await signStakeDraft(prep.draft, expected as Parameters<typeof signStakeDraft>[1], evmWallet.signTypedData);
         } catch {
           setPhase("idle");
           return { ok: false, error: "Stake cancelled — nothing was sent." };
         }
-
         setPhase("locking");
-        const res = await submitStake(prep.intentId, signedBase64);
+        const res = await submitElysiumStake(prep.intentId, sigs);
         setPhase(res.ok ? "done" : "idle");
         return res;
       } catch {
@@ -129,7 +96,7 @@ export function useStake() {
         busy.current = false;
       }
     },
-    [signingWallet, evmWallet, status, address, connectedAddress],
+    [evmWallet, status, address, connectedAddress],
   );
 
   const walletReady = status === "ready";

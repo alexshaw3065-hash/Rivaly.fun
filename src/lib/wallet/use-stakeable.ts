@@ -4,7 +4,7 @@ import { useCurrentUser } from "@/components/current-user-provider";
 import { useWallet } from "./wallet-context";
 
 /**
- * What the signed-in user can stake: their embedded wallet's devnet USDC
+ * What the signed-in user can stake: their Elysium wallet's test USDC
  * (the same live read as the top-bar chip). Staked money has already moved
  * into escrow, so there's nothing to subtract. The server re-checks before
  * building any stake — this only lets the UI say "not enough" early.

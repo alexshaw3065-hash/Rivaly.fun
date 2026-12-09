@@ -1,6 +1,4 @@
 import { db } from "./data";
-import { currentBlockHeight, escrowAddress, escrowConfigured, escrowSigner, escrowUsdcCents } from "@/lib/escrow/escrow";
-import { readChainRoom } from "@/lib/escrow/program";
 import { chainConfig } from "@/lib/chain/config";
 import { chainReader, roleAddress, roleConfigured, type Role } from "@/lib/chain/server";
 import { contractBooks } from "@/lib/chain/fees";
@@ -9,9 +7,6 @@ import { readRoom } from "@/lib/chain/rooms";
 /** Below this a key can't keep sending (a stake costs ~0.00003 HYPE at 0.1 gwei). */
 const ELYSIUM_MIN_GAS = 0.005;
 const ELYSIUM_OFF = "not set up on this deployment yet";
-
-/** Below this the escrow can't keep paying fees and room rent (program rooms front ~0.006 SOL each). */
-const ESCROW_MIN_SOL = 0.5;
 
 // Live health checks for /admin → System. Each check is timed and never
 // throws — a broken dependency shows as a red row, not a broken page.
@@ -65,46 +60,6 @@ export async function workerHealth(): Promise<WorkerHealth | null> {
   }
 }
 
-/** What escrow holds against what it owes (open stakes + fees not yet paid out). */
-export async function escrowPosition(): Promise<{ balance: number; stakes: number; fees: number; ok: boolean } | null> {
-  if (!escrowConfigured()) return null;
-  const admin = db();
-  const [{ data: owed }, { data: feeRows }, balance] = await Promise.all([
-    // Program rooms' stakes sit in their own vaults, not here (see programVaults).
-    admin.from("entries").select("amount_cents, room:rooms!inner(status, custody)").in("room.status", ["open", "live"]).eq("room.custody", "wallet").not("stake_tx_signature", "is", null),
-    // Only Solana fees sit in the escrow wallet; Elysium fees are in the contract.
-    admin.from("room_fees").select("cents, claim:fee_claims(status)").eq("chain", "solana"),
-    escrowUsdcCents(),
-  ]);
-  const stakes = ((owed ?? []) as { amount_cents: number }[]).reduce((s, e) => s + Number(e.amount_cents), 0);
-  const fees = ((feeRows ?? []) as unknown as { cents: number; claim: { status: string } | null }[])
-    .filter((f) => f.claim?.status !== "confirmed")
-    .reduce((s, f) => s + Number(f.cents), 0);
-  return { balance, stakes, fees, ok: balance >= stakes + fees };
-}
-
-/** Open program rooms: does each vault hold what the database says was staked? */
-export async function programVaults(): Promise<{ rooms: number; mismatched: string[] }> {
-  const admin = db();
-  const { data } = await admin
-    .from("rooms")
-    .select("id, entries(amount_cents, side, stake_tx_signature)")
-    .eq("custody", "program")
-    .in("status", ["open", "live"])
-    .limit(50);
-  const rows = (data ?? []) as { id: string; entries: { amount_cents: number; side: string; stake_tx_signature: string | null }[] }[];
-  const mismatched: string[] = [];
-  for (const r of rows) {
-    const staked = r.entries.filter((e) => e.stake_tx_signature);
-    const yes = staked.filter((e) => e.side === "yes").reduce((s, e) => s + Number(e.amount_cents), 0);
-    const no = staked.filter((e) => e.side === "no").reduce((s, e) => s + Number(e.amount_cents), 0);
-    const chain = await readChainRoom(r.id).catch(() => null);
-    // Resolved on-chain but not yet closed is fine (settlement is mid-way).
-    if (!chain || (chain.outcome === "open" && (chain.yesCents !== yes || chain.noCents !== no))) mismatched.push(r.id);
-  }
-  return { rooms: rows.length, mismatched };
-}
-
 /** Open Elysium rooms: does the contract hold what the database says was staked? */
 export async function elysiumRooms(): Promise<{ rooms: number; mismatched: string[] }> {
   const cfg = chainConfig();
@@ -135,28 +90,6 @@ export async function runChecks(): Promise<{ checks: Check[]; worker: WorkerHeal
       const { count, error } = await db().from("profiles").select("id", { count: "exact", head: true });
       if (error) throw new Error(error.message);
       return `${count} profiles readable`;
-    }),
-    timed("Solana RPC", async () => `block height ${(await currentBlockHeight()).toLocaleString("en-US")}`),
-    timed("Escrow wallet", async () => {
-      if (!escrowConfigured()) throw new Error("ESCROW_SECRET_KEY / NEXT_PUBLIC_ESCROW_ADDRESS not set here");
-      const p = await escrowPosition();
-      if (!p) throw new Error("not configured");
-      const detail = `${escrowAddress().slice(0, 4)}…${escrowAddress().slice(-4)} holds $${(p.balance / 100).toFixed(2)}; owes $${((p.stakes + p.fees) / 100).toFixed(2)}`;
-      if (!p.ok) throw new Error(`SHORT — ${detail}`);
-      return detail;
-    }),
-    timed("Escrow SOL (fees and room rent)", async () => {
-      if (!escrowConfigured()) throw new Error("not configured");
-      const { keypair, connection } = escrowSigner();
-      const sol = (await connection.getBalance(keypair.publicKey, "confirmed")) / 1e9;
-      const detail = `${sol.toFixed(3)} SOL`;
-      if (sol < ESCROW_MIN_SOL) throw new Error(`LOW — ${detail}; stakes stop when it runs out`);
-      return detail;
-    }),
-    timed("On-chain room vaults", async () => {
-      const v = await programVaults();
-      if (v.mismatched.length) throw new Error(`${v.mismatched.length} of ${v.rooms} open program rooms don't match the database: ${v.mismatched.slice(0, 3).join(", ")}`);
-      return v.rooms ? `${v.rooms} open program room${v.rooms === 1 ? "" : "s"}, every vault matches` : "no open program rooms";
     }),
     timed("Elysium contract (RivalyRooms)", async () => {
       if (!chainConfig()) return ELYSIUM_OFF;

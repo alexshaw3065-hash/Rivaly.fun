@@ -8,7 +8,6 @@
 import { createHash } from "node:crypto";
 import { headers } from "next/headers";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { elysiumCoversUser } from "@/lib/chain/switch";
 import { chainConfig } from "@/lib/chain/config";
 import { evmAddress } from "@/lib/chain/stake-flow";
 import { elysiumGrantsReady } from "@/lib/grants/signup-elysium";
@@ -40,13 +39,6 @@ export async function claimFaucet(address: string): Promise<ClaimResult> {
   if (!chainConfig() || !elysiumGrantsReady()) return { ok: false, error: "The faucet isn't running right now.", state: null };
 
   const admin = createAdminClient();
-  // Only wallets the Elysium switch covers: while it's admins-only, only theirs.
-  const { data: owner } = await admin.from("profiles").select("id").ilike("evm_wallet_address", wallet).limit(2);
-  const rows = (owner ?? []) as { id: string }[];
-  if (rows.length === 1 && !(await elysiumCoversUser(admin, rows[0].id).catch(() => false))) {
-    return { ok: false, error: "The faucet opens for everyone when testnet does.", state: await faucetState(wallet) };
-  }
-
   const { data, error } = await admin.rpc("start_faucet_claim", { p_wallet: wallet, p_ip_hash: await networkHash() });
   const row = (data as { id: string; user_id: string; wallet: string; cents: number }[] | null)?.[0];
   if (error || !row) {

@@ -4,23 +4,10 @@
 // twice or skipped.
 
 import { createAdminClient } from "@/lib/supabase/admin";
-import {
-  currentBlockHeight,
-  escrowConfigured,
-  escrowUsdcCents,
-  PAYOUTS_PER_TX,
-  sendSignedBatch,
-  signPayoutBatch,
-  transactionState,
-} from "@/lib/escrow/escrow";
 import type { MarketSideDefinition, MatchStatus } from "@/lib/types";
 import { decideSettlement, eventFact, resolveMarket, type MatchEventFact, type MatchFacts, type Pending } from "./resolve";
-import { planSettlement } from "./payouts";
-import { payProgramRoom } from "./settle-program";
 import { payElysiumRoom } from "./settle-elysium";
-import { programRoomOf, refundProgramStake } from "@/lib/escrow/program-recovery";
-import { readChainRoom } from "@/lib/escrow/program";
-import { elysiumRoomOf, recoverElysiumStakes, returnUnrecordedRooms } from "@/lib/chain/stake-flow";
+import { elysiumReady, recoverElysiumStakes, returnUnrecordedRooms } from "@/lib/chain/stake-flow";
 import { recoverElysiumClaims } from "@/lib/chain/fees";
 
 type Admin = ReturnType<typeof createAdminClient>;
@@ -40,7 +27,7 @@ interface RoomRow {
   fee_bps: number;
   host_fee_bps: number;
   fee_plan: FeePlan | null;
-  /** Who holds the stakes: the escrow wallet, the Solana program (settle-program.ts) or RivalyRooms on Elysium (settle-elysium.ts). */
+  /** Who holds the stakes. Every room that can still be open is held by RivalyRooms on Elysium (settle-elysium.ts). */
   custody: "wallet" | "program" | "elysium";
 }
 
@@ -140,159 +127,14 @@ async function decide(admin: Admin, room: RoomRow, now: number): Promise<{ outco
   return claimed ? { outcome: decision.outcome, state: "paying" } : { outcome: null, state: "skipped" };
 }
 
-interface EntryRow {
-  id: string;
-  side: "yes" | "no";
-  amount_cents: number;
-  payout_tx_signature: string | null;
-  payout_valid_until_height: number | null;
-  profile: { dynamic_wallet_address: string | null } | null;
-}
-
-/** A room's fee rates, frozen by the first payout run (rooms.fee_plan). */
+/** A room's fee rates, frozen when it settles (rooms.fee_plan). */
 interface FeePlan {
   rivalyBps: number;
   hostBps: number;
 }
 
-/**
- * Freeze the room's fee rates, once, before anything is paid — so every
- * later run (a retry, a racing run) splits the pool exactly the same way.
- */
-async function feePlanFor(admin: Admin, room: RoomRow): Promise<FeePlan> {
-  if (room.fee_plan) return room.fee_plan;
-  const plan: FeePlan = { rivalyBps: room.fee_bps ?? 0, hostBps: room.host_fee_bps ?? 0 };
-  await admin.from("rooms").update({ fee_plan: plan }).eq("id", room.id).is("fee_plan", null);
-  const { data: stored } = await admin.from("rooms").select("fee_plan").eq("id", room.id).maybeSingle();
-  return (stored?.fee_plan as FeePlan | null) ?? plan;
-}
-
-/**
- * Step 3: pay (or refund) every entry, recording each batch's signature
- * before it's sent. The room's fees aren't sent anywhere: they're recorded
- * in room_fees and stay in escrow — the host claims theirs from the wallet
- * (src/app/wallet/actions.ts), Rivaly's is withdrawn from the admin page.
- */
-async function pay(admin: Admin, room: RoomRow, outcome: "yes" | "no" | "void"): Promise<RoomSettleResult["state"]> {
-  const roomId = room.id;
-  const { data } = await admin
-    .from("entries")
-    .select("id, side, amount_cents, payout_tx_signature, payout_valid_until_height, profile:profiles(dynamic_wallet_address)")
-    .eq("room_id", roomId)
-    .not("stake_tx_signature", "is", null);
-  const entries = (data ?? []) as unknown as EntryRow[];
-  const fees = await feePlanFor(admin, room);
-  const settlement = planSettlement(
-    entries.map((e) => ({ id: e.id, side: e.side, amountCents: e.amount_cents })),
-    outcome,
-    fees,
-  );
-  const plan = settlement.payouts;
-
-  // Results first (idempotent): who won, and how much each is owed.
-  for (const p of plan) {
-    await admin.from("entries").update({ is_winner: p.isWinner, payout_cents: p.cents }).eq("id", p.entryId);
-  }
-  // Fees earned, recorded once (the plan is frozen, so a re-run writes the same rows).
-  const feeRows = [
-    ...(settlement.rivalyCents > 0 ? [{ room_id: roomId, kind: "rivaly", recipient_id: null, cents: settlement.rivalyCents }] : []),
-    ...(settlement.hostCents > 0 ? [{ room_id: roomId, kind: "host", recipient_id: room.creator_id, cents: settlement.hostCents }] : []),
-  ];
-  if (feeRows.length > 0) await admin.from("room_fees").upsert(feeRows, { onConflict: "room_id,kind", ignoreDuplicates: true });
-
-  // Anything already sent: landed, failed, or still landing?
-  let inFlight = false;
-  const height = entries.some((e) => e.payout_tx_signature) ? await currentBlockHeight() : 0;
-  const confirmedSigs = new Set<string>();
-  for (const e of entries) {
-    if (!e.payout_tx_signature) continue;
-    const state = confirmedSigs.has(e.payout_tx_signature) ? "confirmed" : await transactionState(e.payout_tx_signature);
-    if (state === "confirmed") {
-      confirmedSigs.add(e.payout_tx_signature);
-      continue;
-    }
-    const expired = state === "failed" || (e.payout_valid_until_height !== null && height > e.payout_valid_until_height);
-    if (expired) {
-      await admin.from("entries").update({ payout_tx_signature: null, payout_valid_until_height: null }).eq("id", e.id);
-      e.payout_tx_signature = null;
-    } else {
-      inFlight = true; // may still land — never resend while it could
-    }
-  }
-  if (inFlight) return "paying";
-
-  const byId = new Map(entries.map((e) => [e.id, e]));
-  const owedNow = plan
-    .filter((p) => p.cents > 0 && !byId.get(p.entryId)?.payout_tx_signature)
-    .map((p) => ({ entryId: p.entryId, to: byId.get(p.entryId)?.profile?.dynamic_wallet_address ?? null, cents: p.cents }));
-  const unpaid = owedNow.filter((p): p is { entryId: string; to: string; cents: number } => Boolean(p.to));
-  // Every staker staked from a wallet, so this shouldn't happen — but if an
-  // address is missing, keep the room open rather than close it with money
-  // still owed.
-  const missing = owedNow.length - unpaid.length;
-  if (missing > 0) console.error(`[settlement] room ${roomId}: ${missing} payout(s) have no wallet address`);
-
-  for (let i = 0; i < unpaid.length; i += PAYOUTS_PER_TX) {
-    const chunk = unpaid.slice(i, i + PAYOUTS_PER_TX);
-    const signed = await signPayoutBatch(chunk.map((c) => ({ to: c.to, cents: c.cents })));
-    await admin
-      .from("entries")
-      .update({ payout_tx_signature: signed.signature, payout_valid_until_height: signed.lastValidBlockHeight })
-      .in(
-        "id",
-        chunk.map((c) => c.entryId),
-      );
-    try {
-      await sendSignedBatch(signed);
-    } catch {
-      return "paying"; // next run checks this signature on-chain before doing anything else
-    }
-  }
-
-  if (missing > 0) return "paying";
-
-  // Everyone owed has a confirmed (or just-confirmed) payout — close the room.
-  const final = outcome === "void" || plan.every((p) => p.isWinner === null) ? "refunded" : "settled";
-  await admin.from("rooms").update({ status: final, settled_at: new Date().toISOString() }).eq("id", roomId).in("status", ["open", "live"]);
-  return final;
-}
-
-/**
- * Host claims that didn't finish in the request that started them (a crash,
- * a timeout, a slow chain). Decided from the chain: landed → confirmed;
- * failed or expired → released, so the balance is claimable again; still
- * landing → left alone.
- */
-async function recoverClaims(admin: Admin): Promise<void> {
-  const cutoff = new Date(Date.now() - 2 * 60_000).toISOString();
-  const { data } = await admin
-    .from("fee_claims")
-    .select("id, status, payout_tx_signature, payout_valid_until_height")
-    // Elysium claims are finished from their queue rows (recoverElysiumClaims).
-    .eq("chain", "solana")
-    .in("status", ["pending", "sent"])
-    .lt("created_at", cutoff)
-    .limit(50);
-  const claims = (data ?? []) as { id: string; status: string; payout_tx_signature: string | null; payout_valid_until_height: number | null }[];
-  if (claims.length === 0) return;
-  const height = claims.some((c) => c.payout_tx_signature) ? await currentBlockHeight() : 0;
-  for (const c of claims) {
-    if (!c.payout_tx_signature) {
-      // Never signed: nothing can land.
-      await admin.from("fee_claims").update({ status: "failed" }).eq("id", c.id).eq("status", c.status);
-      continue;
-    }
-    const state = await transactionState(c.payout_tx_signature);
-    if (state === "confirmed") {
-      await admin.from("fee_claims").update({ status: "confirmed", confirmed_at: new Date().toISOString() }).eq("id", c.id);
-    } else if (state === "failed" || (c.payout_valid_until_height !== null && height > c.payout_valid_until_height)) {
-      await admin.from("fee_claims").update({ status: "failed" }).eq("id", c.id).eq("status", c.status);
-    }
-  }
-}
-
 export async function settleRoom(roomId: string, now = Date.now()): Promise<RoomSettleResult> {
-  if (!escrowConfigured()) return { roomId, state: "skipped", detail: "escrow not configured" };
+  if (!elysiumReady()) return { roomId, state: "skipped", detail: "Elysium isn't configured" };
   const admin = createAdminClient();
   const { data: room } = await admin
     .from("rooms")
@@ -303,79 +145,19 @@ export async function settleRoom(roomId: string, now = Date.now()): Promise<Room
 
   const { outcome, state } = await decide(admin, room, now);
   if (!outcome) return { roomId, state };
-  if (room.custody === "program") return { roomId, state: await payProgramRoom(admin, room, outcome, now) };
   if (room.custody === "elysium") return { roomId, state: await payElysiumRoom(admin, room, outcome, now) };
-  return { roomId, state: await pay(admin, room, outcome) };
-}
-
-/**
- * A stake whose transfer may have landed but whose entry was never written
- * (a crash or timeout mid-submit). Decided from the chain: written already →
- * complete; transfer landed → refund it; never landed → failed.
- */
-async function recoverStakes(admin: Admin): Promise<number> {
-  const cutoff = new Date(Date.now() - 3 * 60_000).toISOString();
-  const { data } = await admin
-    .from("stake_intents")
-    .select("id, kind, room_id, payload, wallet_address, amount_cents, tx_signature, error")
-    .eq("status", "submitted")
-    .lt("created_at", cutoff)
-    .limit(20);
-  let handled = 0;
-  for (const intent of data ?? []) {
-    // Elysium stakes are finished from their queue rows (recoverElysiumStakes), never from Solana.
-    if (elysiumRoomOf(intent)) continue;
-    if (!intent.tx_signature) {
-      await admin.from("stake_intents").update({ status: "failed", error: intent.error ?? "never sent" }).eq("id", intent.id);
-      continue;
-    }
-    const { data: entry } = await admin.from("entries").select("room_id").eq("stake_tx_signature", intent.tx_signature).maybeSingle();
-    if (entry) {
-      await admin.from("stake_intents").update({ status: "completed", room_id: entry.room_id }).eq("id", intent.id);
-      continue;
-    }
-    const refundSig = typeof intent.error === "string" && intent.error.startsWith("refund:") ? intent.error.slice(7) : null;
-    if (refundSig) {
-      const state = await transactionState(refundSig);
-      if (state === "confirmed") await admin.from("stake_intents").update({ status: "failed" }).eq("id", intent.id);
-      continue; // still landing (or failed — left for an operator; logged by reconciliation)
-    }
-    const stakeState = await transactionState(intent.tx_signature);
-    const programRoom = programRoomOf(intent);
-    if (stakeState === "confirmed" && programRoom) {
-      // In a program room the stake sits in the room's vault: refund it from
-      // there before kick-off; once the match is under way (the program
-      // refuses refunds then) or the room is resolved, the stake plays and
-      // settlement pays the position like any other (it pays every position on-chain).
-      const chain = await readChainRoom(programRoom).catch(() => null);
-      if (!chain || chain.outcome !== "open" || Date.now() / 1000 >= chain.lockTs) {
-        await admin.from("stake_intents").update({ status: "failed", error: "paid_by_settlement" }).eq("id", intent.id);
-      } else if (await refundProgramStake(admin, intent)) {
-        handled++;
-      }
-      continue;
-    }
-    if (stakeState === "confirmed") {
-      const batch = await signPayoutBatch([{ to: intent.wallet_address, cents: intent.amount_cents }]);
-      await admin.from("stake_intents").update({ error: `refund:${batch.signature}` }).eq("id", intent.id);
-      await sendSignedBatch(batch).catch(() => undefined);
-      handled++;
-    } else {
-      await admin.from("stake_intents").update({ status: "failed" }).eq("id", intent.id);
-    }
-  }
-  return handled;
+  // Solana rooms all finished before the Solana code was retired (tag solana-archive).
+  return { roomId, state: "skipped", detail: `no payer for custody '${room.custody}'` };
 }
 
 export interface SettleRunResult {
   rooms: RoomSettleResult[];
   recovered: number;
-  escrow?: { balanceCents: number; owedCents: number; ok: boolean };
 }
 
 /** One settlement pass over every room that could need attention, within a time budget. */
 export async function settleDueRooms(budgetMs = 45_000): Promise<SettleRunResult> {
-  if (!escrowConfigured()) return { rooms: [], recovered: 0 };
+  if (!elysiumReady()) return { rooms: [], recovered: 0 };
   const started = Date.now();
   const admin = createAdminClient();
   const { data } = await admin.from("rooms").select("id").in("status", ["open", "live"]).order("created_at").limit(100);
@@ -395,35 +177,12 @@ export async function settleDueRooms(budgetMs = 45_000): Promise<SettleRunResult
         .then(() => undefined, () => undefined);
     }
   }
-  const recovered =
-    (await recoverStakes(admin).catch(() => 0)) +
-    (await recoverElysiumStakes(admin).catch((e) => {
-      console.error("[settlement] elysium stake recovery:", e instanceof Error ? e.message : e);
-      return 0;
-    }));
-  await recoverClaims(admin).catch((e) => console.error("[settlement] claim recovery:", e instanceof Error ? e.message : e));
+  const recovered = await recoverElysiumStakes(admin).catch((e) => {
+    console.error("[settlement] elysium stake recovery:", e instanceof Error ? e.message : e);
+    return 0;
+  });
   await recoverElysiumClaims(admin).catch((e) => console.error("[settlement] elysium claim recovery:", e instanceof Error ? e.message : e));
   await returnUnrecordedRooms(admin).catch((e) => console.error("[settlement] elysium unrecorded rooms:", e instanceof Error ? e.message : e));
 
-  // Reconciliation: escrow must always hold at least what open rooms owe.
-  const { data: owed } = await admin
-    .from("entries")
-    .select("amount_cents, room:rooms!inner(status, custody)")
-    .in("room.status", ["open", "live"])
-    // Program rooms' stakes sit in their own vaults, not in the escrow wallet.
-    .eq("room.custody", "wallet")
-    .not("stake_tx_signature", "is", null);
-  const stakesOwed = ((owed ?? []) as { amount_cents: number }[]).reduce((s, e) => s + e.amount_cents, 0);
-  // Fees earned but not yet paid out of escrow (unclaimed, or a claim still landing).
-  // Only Solana fees sit in the escrow wallet; Elysium fees are in the contract.
-  const { data: feeRows } = await admin.from("room_fees").select("cents, claim:fee_claims(status)").eq("chain", "solana");
-  const feesOwed = ((feeRows ?? []) as unknown as { cents: number; claim: { status: string } | null }[])
-    .filter((f) => f.claim?.status !== "confirmed")
-    .reduce((s, f) => s + Number(f.cents), 0);
-  const owedCents = stakesOwed + feesOwed;
-  const balanceCents = await escrowUsdcCents();
-  const ok = balanceCents >= owedCents;
-  if (!ok) console.error(`[settlement] escrow short: holds ${balanceCents}c, owes ${owedCents}c (stakes ${stakesOwed}c + unclaimed fees ${feesOwed}c)`);
-
-  return { rooms, recovered, escrow: { balanceCents, owedCents, ok } };
+  return { rooms, recovered };
 }

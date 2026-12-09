@@ -9,7 +9,7 @@ import { WithdrawSheet } from "./wallet/withdraw-sheet";
 import { WalletSetupButton } from "./wallet/wallet-setup-button";
 
 // A live on-chain USDC balance and real deposit/withdraw flows through
-// Dynamic + Solana. An account without a wallet yet gets the setup prompt
+// Dynamic + Elysium. An account without a wallet yet gets the setup prompt
 // instead — there is no demo balance.
 export function WalletActions({
   centered = false,

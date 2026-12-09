@@ -7,9 +7,6 @@ import { syncWalletAddress } from "@/app/auth/wallet-sync-action";
 import { openAuthModal } from "@/lib/auth-modal-store";
 import { createClient } from "@/lib/supabase/client";
 import { useCurrentUser } from "@/components/current-user-provider";
-import { readBalancesAt } from "./balances";
-import { PUBLIC_RPC_URL } from "./solana-rpc";
-import { watchWallet } from "./watch-wallet";
 
 // A wallet as the app sees it — published by the Dynamic runtime through the
 // bridge (dynamic-bridge.ts), so nothing here imports Dynamic's SDK.
@@ -19,18 +16,15 @@ export interface WalletState {
   /** This account has a saved wallet address (balance can be read). */
   isReal: boolean;
   /**
-   * Where this account's money is: "elysium" when the Elysium switch covers it
-   * (Phase 5: admins while testing), else "solana". The balance below is that
-   * chain's. `address` stays the Solana wallet (it still signs in and signs
-   * Solana stakes); `balanceAddress` is the wallet the balance belongs to.
+   * Where this account's money is: always Elysium. `balanceAddress` is the
+   * Elysium wallet the balance belongs to (and the deposit address).
+   * `address` is the sign-in wallet Dynamic made at sign-up; it only decides
+   * whether the wallet session is live (`status`), never where money is.
    */
-  chain: "solana" | "elysium";
+  chain: "elysium";
   balanceAddress: string | null;
-  /** The user's own Solana address — the deposit/receive address. */
   address: string | null;
   usdcBalance: number;
-  /** SOL pays network fees; a USDC-only wallet can't send anything. */
-  solBalance: number;
   /** False until the first successful read. Keeps a not-yet-known balance
    *  from rendering as a confident "$0.00", which would be a lie. */
   hasLoaded: boolean;
@@ -59,26 +53,14 @@ export interface WalletState {
 
 const WalletContext = createContext<WalletState | null>(null);
 
-// Elysium balances are re-read this often while the app is visible.
+// Balances are re-read this often while the app is visible.
 const ELYSIUM_POLL_MS = 6_000;
 
-// Through our server (/api/wallet/balance → Helius, key never in the
-// browser); straight to the public RPC if that's unreachable, so a balance
-// always comes back one way or the other.
-async function readBalances(address: string): Promise<{ usdc: number; sol: number }> {
-  if (address.startsWith("0x")) {
-    // Elysium: only through our server (it holds the chain settings).
-    const res = await fetch(`/api/wallet/balance?address=${encodeURIComponent(address)}`, { cache: "no-store" });
-    if (!res.ok) throw new Error("balance unavailable");
-    return (await res.json()) as { usdc: number; sol: number };
-  }
-  try {
-    const res = await fetch(`/api/wallet/balance?address=${encodeURIComponent(address)}`, { cache: "no-store" });
-    if (res.ok) return (await res.json()) as { usdc: number; sol: number };
-  } catch {
-    // fall back below
-  }
-  return readBalancesAt(PUBLIC_RPC_URL, address);
+// Through our server (it holds the chain settings).
+async function readBalance(address: string): Promise<number> {
+  const res = await fetch(`/api/wallet/balance?address=${encodeURIComponent(address)}`, { cache: "no-store" });
+  if (!res.ok) throw new Error("balance unavailable");
+  return ((await res.json()) as { usdc: number }).usdc;
 }
 
 // One balance read for the whole app. Every wallet surface (top bar chip,
@@ -97,10 +79,10 @@ async function readBalances(address: string): Promise<{ usdc: number; sol: numbe
 export function WalletProvider({ children }: { children: React.ReactNode }) {
   const profile = useCurrentUser();
   const address = profile?.dynamicWalletAddress ?? null;
-  const chain: WalletState["chain"] = profile?.elysium ? "elysium" : "solana";
-  // The wallet whose balance is shown. An Elysium account whose wallet is
+  const chain = "elysium" as const;
+  // The wallet whose balance is shown. An account whose Elysium wallet is
   // still being created has none yet (the balance reads "checking…").
-  const balanceAddress = chain === "elysium" ? (profile?.evmWalletAddress ?? null) : address;
+  const balanceAddress = profile?.elysium ? (profile?.evmWalletAddress ?? null) : null;
   const dyn = useDynamicState();
   const wallets = dyn.wallets;
   const sdkHasLoaded = dyn.load === "ready";
@@ -212,10 +194,9 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   // its owner, so switching accounts on the same page (sign out, sign in as
   // someone else — no reload) can never show the previous account's money,
   // and a slow read for the old wallet landing late is simply ignored.
-  const [read, setRead] = useState<{ owner: string; usdc: number; sol: number } | null>(null);
+  const [read, setRead] = useState<{ owner: string; usdc: number } | null>(null);
   const current = read && read.owner === balanceAddress ? read : null;
   const usdcBalance = current?.usdc ?? 0;
-  const solBalance = current?.sol ?? 0;
   const hasLoaded = current !== null;
 
   // Signing needs the wallet object, and it must be the one matching the
@@ -242,8 +223,8 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     async function attemptRead(attempt: number): Promise<void> {
       window.clearTimeout(retryTimer.current);
       try {
-        const { usdc, sol } = await readBalances(owner);
-        if (liveAddress.current === owner) setRead({ owner, usdc, sol });
+        const usdc = await readBalance(owner);
+        if (liveAddress.current === owner) setRead({ owner, usdc });
       } catch {
         if (attempt < 4 && liveAddress.current === owner) retryTimer.current = window.setTimeout(() => void attemptRead(attempt + 1), 2000 * 2 ** attempt);
       }
@@ -258,23 +239,18 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     void load();
   }, [balanceAddress, load]);
 
-  // Live watch: subscribe to the wallet (and its USDC account) over the RPC
-  // websocket, so any deposit, withdrawal, stake or payout shows up about a
-  // second after it lands — including money sent from outside Rivaly.
-  // Elysium has no such subscription here: a light re-read every few seconds
-  // while the tab is visible does the same job.
+  // Live: a light re-read every few seconds while the tab is visible, so any
+  // deposit, withdrawal, stake or payout shows up shortly after it lands —
+  // including money sent from outside Rivaly.
   useEffect(() => {
     if (!balanceAddress) return;
-    if (chain === "elysium") {
-      const id = window.setInterval(() => {
-        if (document.visibilityState === "visible") void load();
-      }, ELYSIUM_POLL_MS);
-      return () => window.clearInterval(id);
-    }
-    return watchWallet(balanceAddress, () => void load());
-  }, [balanceAddress, chain, load]);
+    const id = window.setInterval(() => {
+      if (document.visibilityState === "visible") void load();
+    }, ELYSIUM_POLL_MS);
+    return () => window.clearInterval(id);
+  }, [balanceAddress, load]);
 
-  // Backstop for a dropped websocket: re-read when the tab regains focus.
+  // And straight away when the tab regains focus.
   useEffect(() => {
     if (!balanceAddress) return;
     const onWake = () => {
@@ -342,7 +318,6 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       balanceAddress,
       address,
       usdcBalance,
-      solBalance,
       hasLoaded,
       signingWallet,
       status,
@@ -350,7 +325,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       reconnect,
       refresh,
     }),
-    [chain, balanceAddress, address, usdcBalance, solBalance, hasLoaded, signingWallet, status, connectedAddress, reconnect, refresh],
+    [chain, balanceAddress, address, usdcBalance, hasLoaded, signingWallet, status, connectedAddress, reconnect, refresh],
   );
 
   return <WalletContext.Provider value={value}>{children}</WalletContext.Provider>;

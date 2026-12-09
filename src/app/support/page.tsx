@@ -61,27 +61,26 @@ const TOPICS: { id: string; title: string; items: Faq[] }[] = [
       faq(
         "Is it real money?",
         <>
-          Not yet. Rivaly is in beta: balances are test USDC on the Solana devnet with no cash value, and new accounts start with a little to
-          play with.
+          Not yet. Rivaly is in beta: balances are test USDC on the Elysium testnet with no cash value, and new accounts start with a little to
+          play with. More is free from the faucet at rivaly.fun/faucet.
         </>,
-        "Not yet. Rivaly is in beta: balances are test USDC on the Solana devnet with no cash value, and new accounts start with a little to play with.",
+        "Not yet. Rivaly is in beta: balances are test USDC on the Elysium testnet with no cash value, and new accounts start with a little to play with. More is free from the faucet at rivaly.fun/faucet.",
       ),
       faq(
         "How do I add funds?",
         <>
-          Open Wallet and tap Deposit. You&rsquo;ll see your Solana address and a QR code; send USDC on the Solana network to it. Anything
-          else, or USDC on another network, won&rsquo;t arrive.
+          Open Wallet and tap Deposit. You&rsquo;ll see your Rivaly wallet address and a QR code; send Rivaly&rsquo;s test USDC on the Elysium
+          testnet to it, or get some free from the faucet. Anything else, or USDC on another network, won&rsquo;t arrive.
         </>,
-        "Open Wallet and tap Deposit. You'll see your Solana address and a QR code; send USDC on the Solana network to it. Anything else, or USDC on another network, won't arrive.",
+        "Open Wallet and tap Deposit. You'll see your Rivaly wallet address and a QR code; send Rivaly's test USDC on the Elysium testnet to it, or get some free from the faucet. Anything else, or USDC on another network, won't arrive.",
       ),
       faq(
         "How do I withdraw?",
         <>
-          Open Wallet, tap Withdraw and enter a Solana address. Rivaly charges nothing, but the Solana network charges a tiny fee in SOL from
-          your wallet — if it has none, the app tells you to add a little first. Blockchain transfers can&rsquo;t be reversed, so check the
-          address.
+          Open Wallet, tap Withdraw and enter an Elysium address (0x…). Rivaly charges nothing and pays the network fee. Blockchain transfers
+          can&rsquo;t be reversed, so check the address.
         </>,
-        "Open Wallet, tap Withdraw and enter a Solana address. Rivaly charges nothing, but the Solana network charges a tiny fee in SOL from your wallet. Blockchain transfers can't be reversed, so check the address.",
+        "Open Wallet, tap Withdraw and enter an Elysium address (0x…). Rivaly charges nothing and pays the network fee. Blockchain transfers can't be reversed, so check the address.",
       ),
     ],
   },

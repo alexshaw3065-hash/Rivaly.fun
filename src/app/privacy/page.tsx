@@ -55,7 +55,7 @@ export default function PrivacyPage() {
       <PlainSummary
         items={[
           { text: "We collect what it takes to run your account, your rooms and your wallet — and a little anonymous usage data you can switch off.", href: "#collect" },
-          { text: "Your profile, public rooms, chat in public rooms and Arena posts are public. So are stakes and payouts on the Solana blockchain.", href: "#public" },
+          { text: "Your profile, public rooms, chat in public rooms and Arena posts are public. So are stakes and payouts on the Elysium blockchain.", href: "#public" },
           { text: "We never sell your personal data. We do sell aggregated statistics about matches and the crowd — never names, usernames, wallets or messages, and never about fewer than 5 people.", href: "#rivaly-data" },
           { text: "No advertising trackers. Our analytics are our own, and respect Do Not Track.", href: "#cookies" },
           { text: `You can ask for a copy of your data, or for it to be deleted, at ${COMPANY.email}.`, href: "#rights" },
@@ -80,7 +80,7 @@ export default function PrivacyPage() {
           <strong>Your profile:</strong> anything you add — display name, photo, banner, bio, colours and links to your social accounts.
         </p>
         <p>
-          <strong>Your wallet and activity:</strong> your Solana wallet address, deposits, withdrawals, the rooms you create and join, your
+          <strong>Your wallet and activity:</strong> your wallet addresses, deposits, withdrawals, the rooms you create and join, your
           stakes, sides, results, payouts and host earnings, and the people you follow.
         </p>
         <p>
@@ -141,7 +141,7 @@ export default function PrivacyPage() {
           choose to show them.
         </p>
         <Callout title="The blockchain is public and permanent.">
-          Deposits, stakes, payouts and withdrawals are transactions on the Solana network. Anyone can see the wallet addresses and amounts
+          Deposits, stakes, payouts and withdrawals are transactions on the Elysium network. Anyone can see the wallet addresses and amounts
           involved, and someone who knows your wallet address could connect it to your activity. Nobody — including us — can change or delete a
           blockchain transaction.
         </Callout>
@@ -155,7 +155,7 @@ export default function PrivacyPage() {
           items={[
             <>
               <strong>Service providers who run Rivaly for us</strong>, under contracts that let them use it only to provide their service:
-              Supabase (database, sign-in and storage), Vercel (hosting), Dynamic (sign-in and wallets), Helius (access to the Solana network),
+              Supabase (database, sign-in and storage), Vercel (hosting), Dynamic (sign-in and wallets), Conduit (access to the Elysium network),
               Cloudinary (photos), Klipy (GIF search, which receives a coded ID, not your name) and Render (scheduled jobs).
             </>,
             <>

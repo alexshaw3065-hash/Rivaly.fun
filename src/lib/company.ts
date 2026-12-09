@@ -23,10 +23,10 @@ export const mailto = (subject?: string) => `mailto:${COMPANY.email}${subject ? 
  * substance — and say what changed in the page's "Changes" section.
  */
 export const POLICY_DATES = {
-  terms: "2026-10-08",
-  privacy: "2026-10-08",
+  terms: "2026-12-09",
+  privacy: "2026-12-09",
   responsiblePlay: "2026-10-08",
-  guide: "2026-10-08",
+  guide: "2026-12-09",
 } as const;
 
 export function formatPolicyDate(iso: string): string {

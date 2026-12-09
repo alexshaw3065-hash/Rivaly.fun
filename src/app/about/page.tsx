@@ -143,7 +143,7 @@ export default function AboutPage() {
 
       <DocSection id="today" title="Where Rivaly is today">
         <p>
-          Rivaly is in beta. Balances are test USDC on Solana devnet while we prepare for launch, and every new account starts with $5 to play
+          Rivaly is in beta. Balances are test USDC on the Elysium testnet while we prepare for launch, and every new account starts with $5 to play
           with. You sign in with your email — no crypto wallet or setup needed. Rooms cover the Premier League, the Champions League, La Liga,
           the Bundesliga, Serie A, Ligue 1, MLS, international friendlies and the NFL, and the app is built to load fast on a phone, even on a
           slow connection.

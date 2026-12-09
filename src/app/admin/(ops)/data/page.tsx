@@ -102,7 +102,7 @@ function Exports() {
   const internal = [
     ["users", "Users", "Everyone, with rooms, stakes, winnings, losses, host fees, status and risk"],
     ["rooms", "Rooms", "Every room with its state, match, pot, sides and fees"],
-    ["stakes", "Stakes", "Every stake in the date range, with results and Solana receipts"],
+    ["stakes", "Stakes", "Every stake in the date range, with results and on-chain receipts"],
     ["transactions", "Transactions", "Every money event in the date range (stakes, payouts, refunds, deposits, withdrawals, fees, claims)"],
     ["events", "Platform events", "The full structured event log in the date range"],
     ["analytics", "Product analytics", "Raw page views and product actions in the date range (anonymous ids only)"],

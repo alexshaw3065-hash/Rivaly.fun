@@ -63,11 +63,11 @@ const faqs: { q: string; a: string }[] = [
   },
   {
     q: "Do I need crypto to use Rivaly?",
-    a: "No. You sign in with your email and a wallet is created for you in the background. Balances are held in USDC, a dollar stablecoin, on the Solana network — you never handle seed phrases or network fees to stake.",
+    a: "No. You sign in with your email and a wallet is created for you in the background. Balances are held in USDC, a dollar stablecoin, on the Elysium network — you never handle seed phrases or network fees to stake.",
   },
   {
     q: "Is it real money?",
-    a: "Not yet. Rivaly is in beta: balances are test USDC on Solana devnet while we prepare for launch, and new accounts start with $5 of test USDC to play with.",
+    a: "Not yet. Rivaly is in beta: balances are test USDC on the Elysium testnet while we prepare for launch, and new accounts start with $5 of test USDC to play with.",
   },
 ];
 
@@ -227,7 +227,7 @@ export default function DocsPage() {
               them.
             </>,
             <>
-              <strong>The money is held, not spent.</strong> Stakes sit in escrow on the Solana network from the moment they&rsquo;re placed
+              <strong>The money is held, not spent.</strong> Stakes sit in escrow, held by Rivaly&rsquo;s contract on the Elysium network, from the moment they&rsquo;re placed
               until the room settles. Nobody can take them out early.
             </>,
             <>

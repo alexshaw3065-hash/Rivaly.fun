@@ -3,7 +3,6 @@ import { db, displayName } from "@/lib/admin/data";
 import { PageHeader, Section, Tabs, when } from "@/components/admin/ui";
 import { AddAdminForm, FaucetForm, FeesForm, FlagSwitch, LimitsForm, SignupGrantForm, SmallAction } from "@/components/admin/admin-forms";
 import { addAdmin, removeAdmin, setFeatureFlag, updateFees, updateFaucet, updateLimits, updateSignupGrant } from "@/app/admin/actions";
-import { welcomeWalletStatus } from "@/lib/grants/signup";
 import { elysiumWelcomeStatus } from "@/lib/grants/signup-elysium";
 import { chainConfig } from "@/lib/chain/config";
 
@@ -88,8 +87,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   }
 
   const elysiumOn = chainConfig() !== null;
-  const [welcome, grantsToday, elysiumWelcome, faucetToday] = await Promise.all([
-    welcomeWalletStatus().catch(() => null),
+  const [grantsToday, elysiumWelcome, faucetToday] = await Promise.all([
     sentToday(),
     elysiumOn ? elysiumWelcomeStatus().catch(() => null) : Promise.resolve(null),
     elysiumOn ? faucetSentToday() : Promise.resolve(null),
@@ -119,22 +117,15 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <p className="rounded-card bg-surface p-4 text-label edge">Largest stake: {s?.max_stake_cents ? `$${s.max_stake_cents / 100}` : "no cap"}.</p>
           )}
         </Section>
-        <Section title="Sign-up grant" hint="Sent once per account and wallet from the welcome wallet (WELCOME_SECRET_KEY) — never escrow.">
-          {!welcome && <p className="mb-3 text-caption text-danger-red">WELCOME_SECRET_KEY isn&apos;t set, so nothing is sent yet.</p>}
-          {welcome && (
-            <p className="mb-3 text-caption text-secondary">
-              Welcome wallet {welcome.address.slice(0, 4)}…{welcome.address.slice(-4)}: ${(welcome.usdcCents / 100).toFixed(2)} USDC · {welcome.sol.toFixed(3)} SOL
-              {grantsToday !== null && ` · $${(grantsToday / 100).toFixed(2)} sent today`}
-            </p>
-          )}
-          {/* Accounts the Elysium switch covers get theirs from this wallet instead (ELYSIUM_WELCOME_KEY). */}
-          {elysiumOn && !elysiumWelcome && (
-            <p className="mb-3 text-caption text-danger-red">ELYSIUM_WELCOME_KEY isn&apos;t set, so Elysium accounts get no grant yet.</p>
+        <Section title="Sign-up grant" hint="Sent once per account and wallet from the Elysium welcome wallet (ELYSIUM_WELCOME_KEY) — never the contract.">
+          {!elysiumWelcome && (
+            <p className="mb-3 text-caption text-danger-red">ELYSIUM_WELCOME_KEY isn&apos;t set, so nothing is sent yet.</p>
           )}
           {elysiumWelcome && (
             <p className="mb-3 text-caption text-secondary">
               Elysium welcome wallet {elysiumWelcome.address.slice(0, 6)}…{elysiumWelcome.address.slice(-4)}: $
               {(elysiumWelcome.usdcCents / 100).toFixed(2)} test USDC · {elysiumWelcome.hype.toFixed(4)} HYPE
+              {grantsToday !== null && ` · $${(grantsToday / 100).toFixed(2)} sent today`}
               {(elysiumWelcome.usdcCents < 2_000 || elysiumWelcome.hype < 0.005) && <span className="text-danger-red"> · running low, top it up</span>}
             </p>
           )}

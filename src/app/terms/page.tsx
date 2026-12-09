@@ -116,7 +116,7 @@ export default function TermsPage() {
           Nothing you stake, win or earn during the beta can be exchanged for money.
         </Callout>
         <p>
-          Rivaly is in beta. While it is, balances, stakes, payouts and host earnings are in <strong>test USDC on the Solana devnet</strong>.
+          Rivaly is in beta. While it is, balances, stakes, payouts and host earnings are in <strong>test USDC on the Elysium testnet</strong>.
           Test USDC has no monetary value: it can&rsquo;t be bought, sold, or exchanged for money or anything else, and nothing you win
           during the beta is a prize of value.
         </p>
@@ -129,19 +129,18 @@ export default function TermsPage() {
 
       <DocSection id="wallet" n={n("wallet")} title="Your wallet">
         <p>
-          When you sign up, a wallet on the Solana network is created for you through our wallet provider. Your balance is held in USDC, a
-          dollar-denominated stablecoin. Your Wallet screen shows what&rsquo;s available, what&rsquo;s staked in live rooms, and your history.
+          When you sign up, a wallet on the Elysium network is created for you through our wallet provider. Your balance is held in USDC, a
+          dollar-denominated stablecoin (test USDC during the beta). Your Wallet screen shows what&rsquo;s available, what&rsquo;s staked in live rooms, and your history.
         </p>
         <DocList
           items={[
             <>Rivaly doesn&rsquo;t lend, invest or otherwise use your balance.</>,
             <>
-              Withdrawals go to the Solana address you enter. Blockchain transfers can&rsquo;t be reversed, so check the address — we
+              Withdrawals go to the Elysium address you enter. Blockchain transfers can&rsquo;t be reversed, so check the address — we
               can&rsquo;t recover funds sent to the wrong one.
             </>,
             <>
-              Rivaly charges nothing to deposit or withdraw. The Solana network charges a small fee on withdrawals, paid from your wallet;
-              we pay the network fee when you stake.
+              Rivaly charges nothing to deposit or withdraw, and we pay the network fee when you stake or withdraw.
             </>,
             <>Rivaly is not a bank. Balances are not deposits and are not covered by any deposit-protection scheme.</>,
           ]}
@@ -166,8 +165,8 @@ export default function TermsPage() {
 
       <DocSection id="stakes" n={n("stakes")} title="Stakes and escrow">
         <p>
-          When you join a room, your stake leaves your wallet and is held in escrow — either in Rivaly&rsquo;s escrow wallet or in
-          Rivaly&rsquo;s program on the Solana network, as shown for that room — until the room settles or is refunded.
+          When you join a room, your stake leaves your wallet and is held in escrow by Rivaly&rsquo;s contract on the Elysium network until
+          the room settles or is refunded.
         </p>
         <p>
           A stake is committed once it&rsquo;s confirmed. You can&rsquo;t withdraw it, cancel it or cash it out early: everyone on the other
@@ -303,7 +302,7 @@ export default function TermsPage() {
 
       <DocSection id="third-parties" n={n("third-parties")} title="Services we rely on">
         <p>
-          Rivaly depends on other services, including our sign-in and wallet provider, the Solana network, and sports-data providers. We choose
+          Rivaly depends on other services, including our sign-in and wallet provider, the Elysium network, and sports-data providers. We choose
           them carefully, but we don&rsquo;t control them. If one of them is unavailable or makes an error, rooms may be delayed, settled on
           corrected data, or refunded as these terms describe.
         </p>
