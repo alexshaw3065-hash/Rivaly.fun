@@ -151,15 +151,20 @@ export function RoomsMatchesBrowser({
     (m: Match) => selectedLeagues.length === 0 || selectedLeagues.includes(m.competition),
     [selectedLeagues],
   );
-  // Stuck feeds (still "scheduled" hours after kick-off) stay off the list until their result lands.
-  const browseMatches = useMemo(() => liveMatches.filter((m) => !isStuckMatch(m) && matchMatchesLeagues(m)), [liveMatches, matchMatchesLeagues]);
+  // Home's Matches list is what you can still call: live and upcoming only.
+  // A match drops off the moment it ends (its rooms and result still open
+  // from links and Mine), and the same as Home's server-read first paint, so
+  // the list doesn't fill with yesterday's results a second after load.
+  // Stuck feeds (still "scheduled" hours after kick-off) stay off too.
+  const playable = useMemo(
+    () => liveMatches.filter((m) => (m.status === "live" || m.status === "scheduled") && !isStuckMatch(m)),
+    [liveMatches],
+  );
+  const browseMatches = useMemo(() => playable.filter(matchMatchesLeagues), [playable, matchMatchesLeagues]);
 
   // League filter options follow whatever's actually browsable, so the list
   // can't offer a league with no matches behind it.
-  const leagues = useMemo(
-    () => [...new Set(liveMatches.map((m) => m.competition))].sort(),
-    [liveMatches],
-  );
+  const leagues = useMemo(() => [...new Set(playable.map((m) => m.competition))].sort(), [playable]);
 
   const summary = summarizeLeagues(selectedLeagues);
 
