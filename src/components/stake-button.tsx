@@ -5,16 +5,16 @@ import { SlideToConfirm } from "@/components/ui/slide-to-confirm";
 
 const STEPS: Record<Exclude<StakePhase, "idle">, { label: string; fill: number }> = {
   preparing: { label: "Preparing your stake…", fill: 0.25 },
-  confirm: { label: "Confirm in your wallet", fill: 0.55 },
+  confirm: { label: "Signing…", fill: 0.55 },
   locking: { label: "Locking your stake…", fill: 0.85 },
   done: { label: "Locked", fill: 1 },
 };
 
 /**
  * The money button. Idle it's the side's colour and the call to action; once
- * tapped it narrates the real stake — preparing, waiting on the wallet's
- * confirm screen, locking on-chain, locked — with a ring that fills per
- * step. The ring only spins while something is genuinely in flight.
+ * tapped it narrates the real stake — preparing, signing (the slide is the
+ * confirmation: Dynamic's own confirm screen is off), locking on-chain,
+ * locked — with a ring that fills per step. The ring only spins while something is genuinely in flight.
  *
  * With `slide`, the ready-to-stake state is a slide-to-confirm instead of a
  * tap: money moves on a deliberate gesture. Everything else (sign in,
