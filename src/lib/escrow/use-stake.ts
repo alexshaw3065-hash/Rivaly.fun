@@ -3,7 +3,6 @@
 import { useCallback, useRef, useState } from "react";
 import { prepareStake, submitElysiumStake, type StakeRequest, type SubmitResult } from "@/app/rooms/actions";
 import { useWallet } from "@/lib/wallet/wallet-context";
-import { useDynamicState } from "@/lib/wallet/dynamic-bridge";
 import { signStakeDraft } from "@/lib/chain/sign-stake";
 
 // The browser half of a gasless stake. The server builds the stake's terms;
@@ -47,9 +46,9 @@ export function walletBlocker(
 }
 
 export function useStake() {
-  const { status, address, connectedAddress, reconnect } = useWallet();
-  // The Elysium wallet signs every stake.
-  const evmWallet = useDynamicState().wallets.find((w) => w.isEvm) ?? null;
+  const { status, address, connectedAddress, reconnect, signingWallet } = useWallet();
+  // This account's Elysium wallet signs every stake ("ready" means it's here).
+  const evmWallet = signingWallet;
   const [phase, setPhase] = useState<StakePhase>("idle");
   const busy = useRef(false);
 

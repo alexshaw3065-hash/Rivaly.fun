@@ -14,6 +14,6 @@ export interface LiveWalletBalance {
 // wallet-context.tsx). `isReal` is false until the account has a wallet
 // address — surfaces show a setup prompt then, never a stand-in balance.
 export function useLiveWalletBalance(): LiveWalletBalance {
-  const { isReal, address, usdcBalance, hasLoaded, refresh } = useWallet();
-  return { isReal, hasLoaded, usdcBalance, walletAddress: address, refresh };
+  const { isReal, balanceAddress, usdcBalance, hasLoaded, refresh } = useWallet();
+  return { isReal, hasLoaded, usdcBalance, walletAddress: balanceAddress, refresh };
 }

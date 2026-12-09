@@ -18,8 +18,9 @@ export interface WalletState {
   /**
    * Where this account's money is: always Elysium. `balanceAddress` is the
    * Elysium wallet the balance belongs to (and the deposit address).
-   * `address` is the sign-in wallet Dynamic made at sign-up; it only decides
-   * whether the wallet session is live (`status`), never where money is.
+   * `address` is the same wallet: the one that signs stakes and withdrawals.
+   * (Dynamic's sign-in still makes a Solana wallet too; it holds no money and
+   * only keeps the account's identity.)
    */
   chain: "elysium";
   balanceAddress: string | null;
@@ -28,15 +29,15 @@ export interface WalletState {
   /** False until the first successful read. Keeps a not-yet-known balance
    *  from rendering as a confident "$0.00", which would be a lie. */
   hasLoaded: boolean;
-  /** The wallet object that can actually sign — matched to `address`. */
+  /** The Elysium wallet object that can actually sign — matched to `address`. */
   signingWallet: UserWallet | null;
   /**
    * Can this user stake right now:
    * ready — the account's wallet is live and can sign;
    * loading — Dynamic is restoring the session or still creating/saving the
-   *   wallet (a fresh signup's embedded wallet lands a moment after login);
-   * no_wallet — the wallet never appeared (rare; offer a fresh sign-in);
-   * mismatch — Phantom etc. is switched to a different account than this one;
+   *   Elysium wallet (made a moment after sign-in, the first time);
+   * no_wallet — the Elysium wallet never appeared (rare; offer a fresh sign-in);
+   * mismatch — Dynamic has a different Elysium wallet than this account's;
    * expired — the wallet login timed out while this page was open. Rivaly
    *   never signs anyone out mid-use: the stake button keeps its normal label
    *   and a tap is a quick sign-in that comes straight back to the stake;
@@ -78,11 +79,14 @@ async function readBalance(address: string): Promise<number> {
 // connected a second external wallet and Dynamic made that one primary.
 export function WalletProvider({ children }: { children: React.ReactNode }) {
   const profile = useCurrentUser();
-  const address = profile?.dynamicWalletAddress ?? null;
+  // The sign-in (Solana) wallet: identity only. Saved if missing, nothing else.
+  const signInAddress = profile?.dynamicWalletAddress ?? null;
   const chain = "elysium" as const;
-  // The wallet whose balance is shown. An account whose Elysium wallet is
-  // still being created has none yet (the balance reads "checking…").
+  // The wallet whose balance is shown, and the one that signs. An account whose
+  // Elysium wallet is still being created has none yet (the balance reads
+  // "checking…", and the stake button "Getting your wallet ready…").
   const balanceAddress = profile?.elysium ? (profile?.evmWalletAddress ?? null) : null;
+  const address = balanceAddress;
   const dyn = useDynamicState();
   const wallets = dyn.wallets;
   const sdkHasLoaded = dyn.load === "ready";
@@ -92,9 +96,10 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   const [walletTimedOut, setWalletTimedOut] = useState(false);
   const syncedFor = useRef<string | null>(null);
 
-  // The Solana wallet Dynamic has for this user right now (embedded or
-  // Phantom etc.). Dynamic builds this list from its own logged-in user.
+  // The wallets Dynamic has for this user right now. Dynamic builds this list
+  // from its own logged-in user.
   const dynamicSolAddress = wallets.find((w) => w.isSolana)?.address ?? null;
+  const dynamicEvmAddress = wallets.find((w) => w.isEvm)?.address ?? null;
 
   // True once Dynamic has been logged in at any point on this page load.
   // (State adjusted during render — React's pattern for deriving from a
@@ -152,7 +157,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   // hand its fresh token to the server (which verifies it and only ever fills
   // a missing address), then reload. Re-runs whenever a new wallet appears.
   useEffect(() => {
-    if (!profile || address || !dynamicLoggedIn || !dynamicSolAddress) return;
+    if (!profile || signInAddress || !dynamicLoggedIn || !dynamicSolAddress) return;
     if (syncedFor.current === dynamicSolAddress) return;
     syncedFor.current = dynamicSolAddress;
     let cancelled = false;
@@ -169,7 +174,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [profile, address, dynamicLoggedIn, dynamicSolAddress, router]);
+  }, [profile, signInAddress, dynamicLoggedIn, dynamicSolAddress, router]);
 
   // The kit loads in the background (it's big — tens of seconds on a slow
   // phone connection is normal). Only a real failure, or still nothing a
@@ -182,11 +187,11 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   }, [profile, dyn.load]);
   const sdkUnavailable = dyn.load === "failed" || (sdkSlow && !sdkHasLoaded);
 
-  // Waiting on wallet creation shouldn't spin forever if it never comes.
-  // (No address yet means nothing to watch either.)
+  // Waiting on the Elysium wallet shouldn't spin forever if it never comes.
+  // Its creation waits up to 15s for Dynamic's own first, so allow well past that.
   useEffect(() => {
     if (!profile || address || !dynamicLoggedIn) return;
-    const id = window.setTimeout(() => setWalletTimedOut(true), 20000);
+    const id = window.setTimeout(() => setWalletTimedOut(true), 45_000);
     return () => window.clearTimeout(id);
   }, [profile, address, dynamicLoggedIn]);
 
@@ -199,10 +204,10 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   const usdcBalance = current?.usdc ?? 0;
   const hasLoaded = current !== null;
 
-  // Signing needs the wallet object, and it must be the one matching the
-  // address above — never just whichever wallet Dynamic considers primary.
+  // Signing needs the wallet object, and it must be this account's Elysium
+  // wallet — never just whichever wallet Dynamic considers primary.
   const signingWallet = useMemo(
-    () => (address ? wallets.find((w) => w.address === address) ?? null : null),
+    () => (address ? wallets.find((w) => w.isEvm && w.address.toLowerCase() === address.toLowerCase()) ?? null : null),
     [wallets, address],
   );
 
@@ -270,10 +275,10 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   // that effect each time. This way its identity only changes with the address.
   const refresh = useCallback(() => void load(), [load]);
 
-  const connectedAddress = dynamicSolAddress;
+  const connectedAddress = dynamicEvmAddress;
   const status: WalletState["status"] = !profile
     ? "signed_out"
-    : signingWallet && signingWallet.isSolana
+    : signingWallet
       ? "ready"
       : sdkUnavailable
         ? "unavailable"
@@ -285,7 +290,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
           ? walletTimedOut
             ? "no_wallet"
             : "loading"
-          : dynamicSolAddress
+          : dynamicEvmAddress
             ? "mismatch"
             : "loading";
 
