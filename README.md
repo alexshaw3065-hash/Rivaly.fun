@@ -167,4 +167,4 @@ Secrets (the database service key, the relayer, resolver and welcome-wallet keys
 - **The contracts** ([`contracts/`](contracts/)) are **MIT**, so anyone can read, verify, reuse and build on the code that holds the money.
 - **The app** (everything else) is **AGPL-3.0** ([LICENSE](LICENSE)): open source, and anyone who runs a modified copy as a service must publish their changes too.
 
-"Rivaly" and the Rivaly logo are not covered by these licences.
+
