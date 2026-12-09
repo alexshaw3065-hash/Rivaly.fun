@@ -158,7 +158,11 @@ export function SlideToConfirm({
           onPointerCancel={onUp}
           onKeyDown={onKey}
           className="absolute top-1 left-1 flex h-12 w-12 cursor-grab touch-none items-center justify-center rounded-tag will-change-transform focus-visible:outline-2 focus-visible:outline-offset-2 active:cursor-grabbing motion-reduce:transition-none"
-          style={{ background: knob, color: track }}
+          // touch-action inline, not the touch-none class: globals.css gives
+          // every button touch-action: manipulation (instant taps), and that
+          // unlayered rule beats the utility. With it the phone took the drag
+          // as a scroll, cancelled the pointer and the knob sprang back.
+          style={{ background: knob, color: track, touchAction: "none" }}
         >
           <Chevrons />
         </button>
