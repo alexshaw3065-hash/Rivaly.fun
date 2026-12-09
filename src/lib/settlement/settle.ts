@@ -83,6 +83,37 @@ async function loadMatch(admin: Admin, matchId: string): Promise<{ facts: MatchF
   };
 }
 
+/** After kick-off, how long a room waits for a stake sent just before it to land before counting the sides. */
+export const UNOPPOSED_GRACE_MS = 10 * 60_000;
+
+/**
+ * Only one side has money in the room, and no stake is still on its way to the
+ * chain. Any read failing counts as "not sure", never as unopposed.
+ */
+async function unopposed(admin: Admin, roomId: string): Promise<boolean> {
+  const { data: entries, error } = await admin.from("entries").select("side").eq("room_id", roomId);
+  if (error || !entries) return false;
+  if (new Set(entries.map((e) => e.side)).size >= 2) return false;
+  const { count, error: intentError } = await admin
+    .from("stake_intents")
+    .select("id", { count: "exact", head: true })
+    .eq("room_id", roomId)
+    .eq("status", "submitted");
+  return !intentError && (count ?? 0) === 0;
+}
+
+/** Claim the result exactly once — a racing run gets nothing back. */
+async function claim(admin: Admin, roomId: string, outcome: "yes" | "no" | "void", now: number): Promise<{ outcome: "yes" | "no" | "void" | null; state: RoomSettleResult["state"] }> {
+  const { data: claimed } = await admin
+    .from("rooms")
+    .update({ resolved_outcome: outcome, resolved_at: new Date(now).toISOString(), pending_outcome: null, pending_since: null })
+    .eq("id", roomId)
+    .is("resolved_outcome", null)
+    .select("id")
+    .maybeSingle();
+  return claimed ? { outcome, state: "paying" } : { outcome: null, state: "skipped" };
+}
+
 /** Step 1-2: decide the room, honouring the safety window. Returns the claimed outcome, or null while undecided. */
 async function decide(admin: Admin, room: RoomRow, now: number): Promise<{ outcome: "yes" | "no" | "void" | null; state: RoomSettleResult["state"] }> {
   if (room.resolved_outcome) return { outcome: room.resolved_outcome, state: "paying" };
@@ -92,6 +123,12 @@ async function decide(admin: Admin, room: RoomRow, now: number): Promise<{ outco
   // Stakes close at kickoff: the room goes live and stops taking entries.
   if (room.status === "open" && (match.facts.status !== "scheduled" || +new Date(match.kickoffAt) <= now)) {
     await admin.from("rooms").update({ status: "live" }).eq("id", room.id).eq("status", "open");
+  }
+
+  // Nobody took the other side by kick-off: there's no one to beat, so every
+  // stake goes back now rather than waiting on a result that can't change it.
+  if (+new Date(match.kickoffAt) + UNOPPOSED_GRACE_MS <= now && (await unopposed(admin, room.id))) {
+    return claim(admin, room.id, "void", now);
   }
 
   // The data provider's two records of this match disagree on the score: no
@@ -116,15 +153,7 @@ async function decide(admin: Admin, room: RoomRow, now: number): Promise<{ outco
     return { outcome: null, state: next ? "pending" : "open" };
   }
 
-  // Claim the result exactly once — a racing run gets nothing back.
-  const { data: claimed } = await admin
-    .from("rooms")
-    .update({ resolved_outcome: decision.outcome, resolved_at: new Date(now).toISOString(), pending_outcome: null, pending_since: null })
-    .eq("id", room.id)
-    .is("resolved_outcome", null)
-    .select("id")
-    .maybeSingle();
-  return claimed ? { outcome: decision.outcome, state: "paying" } : { outcome: null, state: "skipped" };
+  return claim(admin, room.id, decision.outcome, now);
 }
 
 /** A room's fee rates, frozen when it settles (rooms.fee_plan). */

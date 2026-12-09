@@ -100,6 +100,17 @@ export const MAX_MS = 5 * 60_000;
 /** How long after kickoff a match can still need polling (90' + stoppage + half-time + a delayed start). */
 export const MATCH_WINDOW_MS = 135 * 60_000;
 
+/**
+ * Past its live window, a match with money on it is "late": the provider can
+ * post the final hours after full time (2026-12-08: two Champions League
+ * finals stayed "not started" all evening and appeared later). Late matches
+ * are asked about hourly for three days, and again soon after a final is seen
+ * so it can be confirmed.
+ */
+export const LATE_AFTER_MS = MATCH_WINDOW_MS + 3 * 3600_000;
+export const LATE_UNTIL_MS = 72 * 3600_000;
+export const LATE_EVERY_MS = 60 * 60_000;
+
 export interface Window {
   /** One poll covers one league on one date. */
   group: string;

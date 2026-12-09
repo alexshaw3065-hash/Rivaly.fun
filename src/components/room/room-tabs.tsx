@@ -46,6 +46,8 @@ export interface ActivityItem {
   side?: "yes" | "no";
   cents?: number;
   outcome?: "yes" | "no" | "void";
+  /** On a result: only one side had money in the room. */
+  unopposed?: boolean;
 }
 
 export interface OverviewFact {
@@ -482,6 +484,7 @@ function ActivityText({ item }: { item: ActivityItem | { kind: "takeover"; side:
     case "locked":
       return <>Kick-off — stakes locked</>;
     case "result":
+      if (item.unopposed) return <>Nobody took the other side — everyone refunded</>;
       return item.outcome === "void" ? <>Match void — everyone refunded</> : <>{side(item.outcome as "yes" | "no")} called it — winners paid</>;
     case "takeover":
       return <>{side(item.side)} end took the stadium</>;

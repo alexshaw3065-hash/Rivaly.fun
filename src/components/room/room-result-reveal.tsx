@@ -119,7 +119,12 @@ export function RoomResultReveal({
         {score && <p className="mt-1 text-caption tabular-nums text-secondary">{score}</p>}
 
         {refunded || outcome === "void" ? (
-          <Refund entry={entry} settled={settled} oneSided={outcome !== "void"} onClose={close} />
+          <Refund
+            entry={entry}
+            settled={settled}
+            why={yesCents === 0 || noCents === 0 ? "unopposed" : outcome !== "void" ? "unbacked" : "undecided"}
+            onClose={close}
+          />
         ) : entry && won ? (
           <Win entry={entry} settled={settled} sharePath={sharePath} feeBps={feeBps} onClose={close} card={shareAs ? { roomId, username: shareAs } : undefined} />
         ) : entry ? (
@@ -201,12 +206,18 @@ function Loss({ entry, outcome, onClose }: { entry: MyEntry; outcome: "yes" | "n
   );
 }
 
-function Refund({ entry, settled, oneSided, onClose }: { entry: MyEntry | null; settled: boolean; oneSided: boolean; onClose: () => void }) {
+const REFUND_WHY = {
+  unopposed: "Nobody took the other side, so every stake went back.",
+  unbacked: "Nobody backed the winning side, so every stake went back.",
+  undecided: "This room couldn’t be decided, so nobody won or lost.",
+} as const;
+
+function Refund({ entry, settled, why, onClose }: { entry: MyEntry | null; settled: boolean; why: keyof typeof REFUND_WHY; onClose: () => void }) {
   return (
     <>
       <p className="mt-5 text-title-1 font-display text-foreground">Refunded</p>
       <p className="mt-2 text-body text-secondary">
-        {entry ? `Your ${formatMoney(entry.amountCents)} ${settled ? "is back in your wallet" : "is on its way back to your wallet"}.` : "Every stake was returned."} {oneSided ? "Nobody backed the winning side, so every stake went back." : "This room couldn’t be decided, so nobody won or lost."}
+        {entry ? `Your ${formatMoney(entry.amountCents)} ${settled ? "is back in your wallet" : "is on its way back to your wallet"}.` : "Every stake was returned."} {REFUND_WHY[why]}
       </p>
       {entry?.payoutTxSignature && (
         <a href={explorerTxUrl(entry.payoutTxSignature)} target="_blank" rel="noopener noreferrer" className="hover-link mt-1 inline-block text-caption text-secondary underline underline-offset-2">

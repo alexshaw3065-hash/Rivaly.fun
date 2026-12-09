@@ -8,11 +8,16 @@ import { bbGet, syncUsage, usedToday } from "./client";
 import { BACKFILL_BUDGET, fetchBoxScore, nameGoals } from "./extras";
 import {
   confirmFinal,
+  CONFIRM_MS,
+  DAILY_LIMIT,
   goalsBetween,
   goalsWithdrawn,
+  LATE_AFTER_MS,
+  LATE_EVERY_MS,
+  LATE_UNTIL_MS,
   mapStatus,
-  MATCH_WINDOW_MS,
   nextDelay,
+  RESERVE,
   ticksStillNeeded,
   type BbMatch,
   type PendingFinal,
@@ -141,15 +146,19 @@ export async function syncFixtures(db: Db, key: string): Promise<FixturesResult>
     if (finished.length > 0) {
       const { data: ours } = await db
         .from("matches")
-        .select("id, provider_ref")
+        .select("id, provider_ref, kickoff_at")
         .eq("provider", "bigballs")
         .neq("status", "finished")
         .in("provider_ref", finished.map((m) => m.id));
-      const ids = ((ours ?? []) as { id: string; provider_ref: string }[]);
+      const ids = ((ours ?? []) as { id: string; provider_ref: string; kickoff_at: string }[]);
       if (ids.length > 0) {
         const { data: roomed } = await db.from("rooms").select("match_id").in("match_id", ids.map((r) => r.id));
         const withRooms = new Set(((roomed ?? []) as { match_id: string }[]).map((r) => r.match_id));
-        for (const row of ids.filter((r) => !withRooms.has(r.id))) {
+        // A match with rooms is the live poller's, unless it's long past its
+        // live window: then the provider's final is settled news, so take it
+        // here too (a backstop for the late poller below).
+        const longOver = (r: { kickoff_at: string }) => Date.now() - +new Date(r.kickoff_at) > LATE_AFTER_MS;
+        for (const row of ids.filter((r) => !withRooms.has(r.id) || longOver(r))) {
           const m = finished.find((x) => x.id === row.provider_ref)!;
           await db.from("matches").update({ status: "finished", home_score: m.score!.home, away_score: m.score!.away, updated_at: new Date().toISOString() }).eq("id", row.id);
         }
@@ -218,6 +227,8 @@ const pendingFinals = new Map<string, PendingFinal>();
 
 const IDLE_MS = 5 * 60_000;
 const LOOKAHEAD_MS = 2 * 60_000;
+// When each league-day was last asked about its late matches (logic.ts LATE_*).
+const lateAskedAt = new Map<string, number>();
 
 /**
  * One live pass: every match with a room that's kicking off or under way,
@@ -234,7 +245,7 @@ export async function pollLive(db: Db, key: string, now = Date.now()): Promise<L
     .eq("provider", "bigballs")
     .in("status", ["scheduled", "live"])
     .lte("kickoff_at", new Date(endOfDay).toISOString())
-    .gte("kickoff_at", new Date(now - MATCH_WINDOW_MS - 3 * 3600_000).toISOString());
+    .gte("kickoff_at", new Date(now - LATE_UNTIL_MS).toISOString());
   if (error) throw new Error(`matches: ${error.message}`);
   const today = (candidates ?? []) as HotMatch[];
   if (today.length === 0) return out;
@@ -247,7 +258,20 @@ export async function pollLive(db: Db, key: string, now = Date.now()): Promise<L
 
   const codeOf = new Map((await comps(db)).map((c) => [c.competition_id, c.provider_code]));
   const groupOf = (m: HotMatch) => `${codeOf.get(Number(m.competition_id))}:${m.kickoff_at.slice(0, 10)}`;
-  const due = moneyToday.filter((m) => +new Date(m.kickoff_at) - LOOKAHEAD_MS <= now);
+  const isLate = (m: HotMatch) => now - +new Date(m.kickoff_at) > LATE_AFTER_MS;
+  const current = moneyToday.filter((m) => !isLate(m));
+  const dueNow = current.filter((m) => +new Date(m.kickoff_at) - LOOKAHEAD_MS <= now);
+  // Late ones: hourly per league-day, or soon after a final is seen (to confirm
+  // it), and never out of the budget held back for today's live finals.
+  const lateDue =
+    usedToday() < DAILY_LIMIT - RESERVE
+      ? moneyToday.filter(isLate).filter((m) => {
+          const seen = pendingFinals.get(m.id);
+          return now - (lateAskedAt.get(groupOf(m)) ?? 0) >= LATE_EVERY_MS || (seen !== undefined && now - seen.since >= CONFIRM_MS);
+        })
+      : [];
+  for (const m of lateDue) lateAskedAt.set(groupOf(m), now);
+  const due = [...dueNow, ...lateDue];
 
   if (due.length > 0) {
     await syncUsage(key).catch(() => undefined);
@@ -280,17 +304,17 @@ export async function pollLive(db: Db, key: string, now = Date.now()): Promise<L
     }
   }
 
-  // Pace the next poll against what's left of the day.
-  const stillOpen = moneyToday.filter((m) => m.status !== "finished");
+  // Pace the next poll against what's left of the day (late matches pace themselves).
+  const stillOpen = current.filter((m) => m.status !== "finished");
   const ticksNeeded = ticksStillNeeded(
     stillOpen.map((m) => ({ group: groupOf(m), kickoff: +new Date(m.kickoff_at) })),
     now,
     endOfDay,
   );
-  const urgent = due.some((m) => now - +new Date(m.kickoff_at) > 75 * 60_000);
+  const urgent = dueNow.some((m) => now - +new Date(m.kickoff_at) > 75 * 60_000);
   const nextKickoff = Math.min(...stillOpen.map((m) => +new Date(m.kickoff_at)).filter((t) => t > now), Infinity);
   out.delayMs =
-    due.length > 0
+    dueNow.length > 0
       ? nextDelay({ usedToday: usedToday(), ticksNeeded, urgent })
       : // Nothing under way: sleep until just before the next kickoff (checked at least every 5 min).
         Math.max(30_000, Math.min(IDLE_MS, nextKickoff - LOOKAHEAD_MS - now));

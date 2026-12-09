@@ -186,7 +186,7 @@ export default async function RoomPage({
       cents: r.amountCents,
     })),
     ...(stakesClosed ? [{ id: "locked", at: +new Date(match.kickoffAt), kind: "locked" as const }] : []),
-    ...(outcome ? [{ id: "result", at: room.settledAt ? +new Date(room.settledAt) : +new Date(match.kickoffAt) + 1, kind: "result" as const, outcome }] : []),
+    ...(outcome ? [{ id: "result", at: room.settledAt ? +new Date(room.settledAt) : +new Date(match.kickoffAt) + 1, kind: "result" as const, outcome, unopposed: (room.yesTotalCents ?? 0) === 0 || (room.noTotalCents ?? 0) === 0 }] : []),
   ];
   const sharePath = `/rooms/${room.id}${room.visibility === "private" ? `?code=${room.inviteCode}` : ""}`;
   // Your stake as a card to share (public rooms): on the position bar, the win moment and the result.
