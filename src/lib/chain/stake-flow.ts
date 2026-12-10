@@ -243,9 +243,14 @@ export async function submitElysium(admin: Admin, userId: string, intent: Intent
     roomId: intent.kind === "join" ? roomId : undefined,
     userId,
     ref: { intent: intent.id, room: roomId },
-  }, undefined, undefined, timer);
+  }, undefined, STAKE_POLL_MS, timer);
   return afterStakeTx(admin, userId, intent, draft, row, timer);
 }
+
+// Someone is watching a spinner while a stake confirms, so the queue looks
+// for the receipt every 200 ms instead of the default 500. Reads only; the
+// overall wait (20 s) and everything the queue decides are unchanged.
+const STAKE_POLL_MS = 200;
 
 /** Decides from the stake's queue row: finish, wait, or fail. Shared with recovery. */
 async function afterStakeTx(admin: Admin, userId: string, intent: IntentLike, draft: StakeDraft, row: TxRow, timer?: StepTimer): Promise<ElysiumSubmit> {
@@ -257,14 +262,18 @@ async function afterStakeTx(admin: Admin, userId: string, intent: IntentLike, dr
     return { ok: false, pending: true, error: "Your stake is still confirming — it'll show up in a moment." };
   }
   const txHash = row.tx_hash as Hex;
-  await admin.from("stake_intents").update({ tx_signature: txHash }).eq("id", intent.id);
-  timer?.mark("saveTx");
-
   // The contract is the truth: the position must be there, on the right side, for the right amount.
   const roomId = elysiumRoomOf(intent)!;
   const side = draft.terms.side === 1 ? "yes" : "no";
-  const pos = await readPosition(chainReader(), cfg(), roomId, draft.staker);
+  // Saving the hash on the intent and reading the position don't depend on
+  // each other, so they run together; both always finish before going on.
+  const [, posRead] = await Promise.allSettled([
+    admin.from("stake_intents").update({ tx_signature: txHash }).eq("id", intent.id),
+    readPosition(chainReader(), cfg(), roomId, draft.staker),
+  ]);
   timer?.mark("position");
+  if (posRead.status === "rejected") throw posRead.reason;
+  const pos = posRead.value;
   if (pos.status !== "active" || pos.side !== side || pos.amountCents !== Number(draft.terms.amountCents)) {
     return { ok: false, pending: true, error: "Your stake is still confirming — it'll show up in a moment." };
   }

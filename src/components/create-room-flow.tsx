@@ -23,6 +23,7 @@ import { WalletLine } from "./wallet/wallet-line";
 import { openAuthModal } from "@/lib/auth-modal-store";
 import { useStakeable } from "@/lib/wallet/use-stakeable";
 import { useStake } from "@/lib/escrow/use-stake";
+import type { StakeRequest } from "@/app/rooms/actions";
 import { StakeButton } from "./stake-button";
 import { explorerTxUrl, txNetwork } from "@/lib/wallet/constants";
 import { useFeeSettings } from "@/lib/fees";
@@ -120,7 +121,7 @@ export function CreateRoomFlow({ initialMatchId, resume = false, vs }: { initial
   const [stakeDollars, setStakeDollars] = useState("");
   const [result, setResult] = useState<{ roomId: string; inviteCode: string; signature: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const { stake, phase, walletReady, blocker, reconnect } = useStake();
+  const { stake, warm, phase, walletReady, blocker, reconnect } = useStake();
 
   // Tapped while the wallet is still arriving (the sign-in kit loads in the
   // background): hold the tap and carry it out the moment the wallet is ready,
@@ -204,6 +205,30 @@ export function CreateRoomFlow({ initialMatchId, resume = false, vs }: { initial
   const short = stakeable.hasLoaded && stakeable.availableCents !== null && stakeable.availableCents < stakeCents;
   const ready = Boolean(currentUser && match && pick && !limits.error && !stakeProblem && !short);
 
+  // The exact stake the slide would send (null when it isn't ready to send).
+  function createRequest(): StakeRequest | null {
+    if (!currentUser || blocker || !ready || !match || !pick || pending) return null;
+    return {
+      kind: "create",
+      room: {
+        matchId: match.id,
+        market: pick.market,
+        side,
+        stakeCents,
+        minStakeCents: limits.minCents,
+        maxStakeCents: limits.maxCents,
+        visibility: settings.visibility,
+        allowSpectators: settings.allowSpectators,
+      },
+    };
+  }
+
+  // The slide has started: prepare the stake now so the confirm doesn't wait.
+  function warmUp() {
+    const req = createRequest();
+    if (req) warm(req);
+  }
+
   function submit() {
     if (!currentUser) {
       if (!match || !pick || stakeProblem || limits.error) return;
@@ -223,24 +248,13 @@ export function CreateRoomFlow({ initialMatchId, resume = false, vs }: { initial
       void reconnect(`/rooms/create?resume=1${vs ? `&vs=${vs}` : ""}`);
       return;
     }
-    if (!ready || !match || !pick || pending) return;
+    const req = createRequest();
+    if (!req || !pick) return;
     setError(null);
     void (async () => {
       // Gasless on-chain stake: prepare → wallet confirm → lock in escrow.
       // The room only exists once the transfer has been verified.
-      const res = await stake({
-        kind: "create",
-        room: {
-          matchId: match.id,
-          market: pick.market,
-          side,
-          stakeCents,
-          minStakeCents: limits.minCents,
-          maxStakeCents: limits.maxCents,
-          visibility: settings.visibility,
-          allowSpectators: settings.allowSpectators,
-        },
-      });
+      const res = await stake(req);
       if (res.ok) {
         track("room_created", { amount: stakeCents, side, market: pick.market.type, visibility: settings.visibility });
         clearDraft();
@@ -451,6 +465,7 @@ export function CreateRoomFlow({ initialMatchId, resume = false, vs }: { initial
             <StakeButton
               phase={phase}
               onClick={submit}
+              onStart={warmUp}
               disabled={currentUser ? (blocker ? queued : !ready) : Boolean(stakeProblem || limits.error)}
               color={sideColor}
               slide={Boolean(currentUser && !blocker && !stakeProblem)}

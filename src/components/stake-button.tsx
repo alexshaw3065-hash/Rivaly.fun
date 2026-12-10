@@ -25,6 +25,7 @@ export function StakeButton({
   color,
   disabled,
   onClick,
+  onStart,
   slide,
   children,
 }: {
@@ -32,12 +33,14 @@ export function StakeButton({
   color: string;
   disabled?: boolean;
   onClick: () => void;
+  /** The slide has started (not yet confirmed): a chance to get ready early. */
+  onStart?: () => void;
   /** Ready to move money: confirm by sliding, not tapping. */
   slide?: boolean;
   children: string;
 }) {
   if (slide && !disabled && phase === "idle") {
-    return <SlideToConfirm label={children} onConfirm={onClick} track={color} knob="white" ink="white" />;
+    return <SlideToConfirm label={children} onConfirm={onClick} onStart={onStart} track={color} knob="white" ink="white" />;
   }
   const step = phase === "idle" ? null : STEPS[phase];
   // Signing is in flight too (the wallet is working with Dynamic's servers),

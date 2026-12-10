@@ -206,11 +206,15 @@ async function fees(deps: QueueDeps) {
   return { maxFeePerGas: f.maxFeePerGas, maxPriorityFeePerGas: f.maxPriorityFeePerGas };
 }
 
+// Signers whose RPC has been seen to serve the right chain. viem's
+// signTransaction asks the node for its chain id on every call (a round trip
+// per send); asking once per signer per server keeps the same protection
+// against a misconfigured RPC without paying for it on every stake.
+const chainChecked = new WeakSet<Signer>();
+
 async function signAndHash(deps: QueueDeps, row: TxRow, nonce: number, gas: bigint, fee: { maxFeePerGas: bigint; maxPriorityFeePerGas: bigint }) {
   const s = signer(deps, row.role);
-  const serialized = await s.signTransaction({
-    account: s.account,
-    chain: s.chain,
+  const tx = {
     to: row.to_address as Address,
     data: row.data as Hex,
     value: BigInt(row.value_wei),
@@ -218,8 +222,20 @@ async function signAndHash(deps: QueueDeps, row: TxRow, nonce: number, gas: bigi
     gas,
     maxFeePerGas: fee.maxFeePerGas,
     maxPriorityFeePerGas: fee.maxPriorityFeePerGas,
-    type: "eip1559",
-  });
+    type: "eip1559" as const,
+  };
+  let serialized: Hex;
+  if (chainChecked.has(s)) {
+    // Signed locally with the key, exactly as viem does after its check.
+    serialized = await s.account.signTransaction(
+      { ...tx, chainId: s.chain.id },
+      { serializer: s.chain.serializers?.transaction },
+    );
+  } else {
+    // First send: viem confirms the node is on s.chain (throws otherwise).
+    serialized = await s.signTransaction({ account: s.account, chain: s.chain, ...tx });
+    chainChecked.add(s);
+  }
   return { serialized, hash: keccak256(serialized) };
 }
 
@@ -243,6 +259,17 @@ function asCancel(row: TxRow, reason: string): TxRow {
 async function sendQueued(deps: QueueDeps, row: TxRow): Promise<boolean> {
   const from = row.from_address as Address;
   let job = row;
+
+  // Asked at the same time as the gas check below rather than after it (one
+  // round trip instead of three). Both are plain reads: nothing is decided
+  // with them until the gas check has passed, and the nonce still comes from
+  // chain_tx_assign_nonce, which never goes below what the database has handed
+  // out. The empty catch only stops an unused failure being "unhandled"; the
+  // awaits below still see it.
+  const feeAsk = fees(deps);
+  feeAsk.catch(() => undefined);
+  const pendingAsk = row.nonce === null ? deps.reader.getTransactionCount({ address: from, blockTag: "pending" }) : null;
+  pendingAsk?.catch(() => undefined);
 
   // Pre-send check: would it work right now? A job without a nonce that keeps
   // failing is dropped; a job that already holds a nonce becomes a no-op.
@@ -277,7 +304,7 @@ async function sendQueued(deps: QueueDeps, row: TxRow): Promise<boolean> {
   let base = row; // the row version every write below compares against
   if (nonce === null) {
     try {
-      const pending = await deps.reader.getTransactionCount({ address: from, blockTag: "pending" });
+      const pending = await pendingAsk!;
       nonce = await deps.store.assignNonce(job.id, pending);
       // Assigning touched the row: read it back before writing again.
       const fresh = await deps.store.byKey(job.idempotency_key);
@@ -291,7 +318,7 @@ async function sendQueued(deps: QueueDeps, row: TxRow): Promise<boolean> {
   }
 
   try {
-    const fee = await fees(deps);
+    const fee = await feeAsk;
     deps.timer?.mark("tx.fees");
     const { serialized, hash } = await signAndHash(deps, job, nonce, gas, fee);
     deps.timer?.mark("tx.sign");

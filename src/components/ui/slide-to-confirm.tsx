@@ -16,12 +16,15 @@ import { haptic } from "@/lib/haptics";
 export function SlideToConfirm({
   label,
   onConfirm,
+  onStart,
   track,
   knob,
   ink,
 }: {
   label: string;
   onConfirm: () => void;
+  /** Called when a press or drag on the knob begins (it may still be let go). */
+  onStart?: () => void;
   /** Track colour (a CSS colour or var). */
   track: string;
   /** Knob colour. */
@@ -79,6 +82,7 @@ export function SlideToConfirm({
     e.currentTarget.setPointerCapture(e.pointerId);
     drag.current = { start: e.clientX, max: Math.max(0, max()), x: 0 };
     armed.current = false;
+    onStart?.();
   }
 
   function onMove(e: PointerEvent<HTMLButtonElement>) {

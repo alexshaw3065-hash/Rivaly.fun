@@ -67,7 +67,7 @@ export function JoinPanel({
     initialEntry ? { side: initialEntry, cents: null, signature: null } : null,
   );
   const [error, setError] = useState<string | null>(null);
-  const { stake, phase, blocker, reconnect } = useStake();
+  const { stake, warm, phase, blocker, reconnect } = useStake();
   const pending = phase !== "idle";
 
   // Tapped while the wallet is still arriving (the sign-in kit loads in the
@@ -118,6 +118,12 @@ export function JoinPanel({
   const accent = SIDE[side].color;
 
   const comeBackTo = `${returnPath}${returnPath.includes("?") ? "&" : "?"}side=${side}`;
+
+  // The slide has started on a stake that's ready to go: prepare it now.
+  function warmUp() {
+    if (!currentUser || blocker || problem || short || pending) return;
+    warm({ kind: "join", roomId, side, amountCents: stakeCents });
+  }
 
   function submit() {
     if (!currentUser) {
@@ -183,6 +189,7 @@ export function JoinPanel({
           <StakeButton
             phase={phase}
             onClick={submit}
+            onStart={warmUp}
             disabled={queued || (!blocker && (Boolean(problem) || short))}
             color={accent}
             slide={!blocker && !problem && !short}

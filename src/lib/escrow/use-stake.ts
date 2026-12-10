@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
-import { prepareStake, submitElysiumStake, type StakeRequest, type SubmitResult } from "@/app/rooms/actions";
+import { prepareStake, submitElysiumStake, type PrepareResult, type StakeRequest, type SubmitResult } from "@/app/rooms/actions";
 import { useWallet } from "@/lib/wallet/wallet-context";
 import { signStakeDraft } from "@/lib/chain/sign-stake";
 import { WalletTimeoutError, describeWalletError, isUserRejection, reportWalletError, reportWalletTiming, withTimeout } from "@/lib/wallet/wallet-error";
@@ -25,6 +25,11 @@ function signFailure(e: unknown): string {
   if (/doesn't match what was picked/.test(info.message)) return "The stake changed while it was being prepared — nothing was sent. Try again.";
   return `Your wallet couldn't sign this stake${info.message ? ` (${info.message.slice(0, 120)})` : ""} — nothing was sent.`;
 }
+
+// A prepare started when the slide began is used only for the exact same
+// stake and only while it's young (the server's intent lives 2 minutes, and
+// signing may take up to a minute after this).
+const WARM_MAX_AGE_MS = 30_000;
 
 const short = (addr: string | null) => (addr ? `${addr.slice(0, 4)}…${addr.slice(-4)}` : "another wallet");
 
@@ -65,6 +70,25 @@ export function useStake() {
   const evmWallet = signingWallet;
   const [phase, setPhase] = useState<StakePhase>("idle");
   const busy = useRef(false);
+  // A prepare already on its way for a stake the user has started sliding.
+  const warmRef = useRef<{ key: string; at: number; result: Promise<PrepareResult | null> } | null>(null);
+
+  /**
+   * Starts preparing `req` before it's confirmed (the finger is on the slide),
+   * so the confirm doesn't wait for it. Preparing only reserves the terms on
+   * the server for 2 minutes; nothing is signed or sent until the slide ends,
+   * and an unused one simply expires.
+   */
+  const warm = useCallback(
+    (req: StakeRequest) => {
+      if (busy.current || status !== "ready") return;
+      const key = JSON.stringify(req);
+      const w = warmRef.current;
+      if (w && w.key === key && performance.now() - w.at < WARM_MAX_AGE_MS) return;
+      warmRef.current = { key, at: performance.now(), result: prepareStake(req).catch(() => null) };
+    },
+    [status],
+  );
 
   const stake = useCallback(
     async (req: StakeRequest): Promise<SubmitResult> => {
@@ -85,7 +109,17 @@ export function useStake() {
       };
       try {
         setPhase("preparing");
-        const prep = await prepareStake(req);
+        // Use the prepare from the slide's start if it's for this exact stake;
+        // if it failed for any reason, prepare again exactly as before.
+        const w = warmRef.current;
+        warmRef.current = null;
+        let prep: PrepareResult | null = null;
+        if (w && w.key === JSON.stringify(req) && performance.now() - w.at < WARM_MAX_AGE_MS) {
+          prep = await w.result;
+          if (prep?.ok) t.warm = 1;
+          else prep = null;
+        }
+        if (!prep) prep = await prepareStake(req);
         t.prepare = performance.now() - started;
         if (!prep.ok) {
           setPhase("idle");
@@ -149,5 +183,5 @@ export function useStake() {
 
   const walletReady = status === "ready";
   const blocker = status === "signed_out" ? null : walletBlocker(status, address, connectedAddress);
-  return { stake, phase, walletReady, blocker, reconnect };
+  return { stake, warm, phase, walletReady, blocker, reconnect };
 }
