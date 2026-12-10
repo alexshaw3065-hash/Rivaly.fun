@@ -32,6 +32,9 @@ const SUGGESTED_STAKE_CENTS = 10_00;
 // joiner chooses the amount; it never silently enters everyone at the
 // minimum. Signed-out visitors are sent to sign in and come straight back
 // here with their side still picked.
+// How long a choice has to sit still before it's prepared (typing "25" is one prepare, not two).
+const WARM_SETTLE_MS = 600;
+
 export function JoinPanel({
   roomId,
   minStakeCents,
@@ -41,6 +44,7 @@ export function JoinPanel({
   returnPath,
   canCall = false,
   pool = null,
+  warmOnOpen = false,
 }: {
   roomId: string;
   minStakeCents: number;
@@ -52,6 +56,8 @@ export function JoinPanel({
   returnPath: string;
   /** Public room: right after staking, offer to post it to the Arena as a call. */
   canCall?: boolean;
+  /** Shown because the person opened it (the phone's stake sheet): get the stake ready straight away. */
+  warmOnOpen?: boolean;
 }) {
   const router = useRouter();
   const currentUser = useCurrentUser();
@@ -87,6 +93,26 @@ export function JoinPanel({
     return () => window.clearTimeout(t);
   }, [queued, blocker]);
 
+  const stakeCents = Number(stakeDollars || 0) * 100;
+  const problem = stakeError(stakeCents, limits);
+  const short = stakeable.hasLoaded && stakeable.availableCents !== null && stakeable.availableCents < stakeCents;
+
+  // Get the stake ready before the slide: once the panel is in use (the sheet
+  // was opened, or the side or amount was changed here), prepare the current
+  // choice after it has settled for a moment. Preparing reads and reserves
+  // the terms for 2 minutes; nothing is signed or sent until the slide, and
+  // the slide only uses it for this exact choice.
+  // (State adjusted during render, React's pattern for deriving from a change.)
+  const [inUse, setInUse] = useState(warmOnOpen);
+  const [firstChoice] = useState(`${side}:${stakeDollars}`);
+  if (!inUse && `${side}:${stakeDollars}` !== firstChoice) setInUse(true);
+  const canWarm = inUse && Boolean(currentUser) && !blocker && !problem && !short && !pending && !entered;
+  useEffect(() => {
+    if (!canWarm) return;
+    const t = window.setTimeout(() => warm({ kind: "join", roomId, side, amountCents: stakeCents }), WARM_SETTLE_MS);
+    return () => window.clearTimeout(t);
+  }, [canWarm, warm, roomId, side, stakeCents]);
+
   if (entered) {
     return (
       <div className={`enter-pop rounded-card bg-surface p-4 outline outline-1 -outline-offset-1 ${SIDE[entered.side].ring}`}>
@@ -112,9 +138,6 @@ export function JoinPanel({
     );
   }
 
-  const stakeCents = Number(stakeDollars || 0) * 100;
-  const problem = stakeError(stakeCents, limits);
-  const short = stakeable.hasLoaded && stakeable.availableCents !== null && stakeable.availableCents < stakeCents;
   const accent = SIDE[side].color;
 
   const comeBackTo = `${returnPath}${returnPath.includes("?") ? "&" : "?"}side=${side}`;

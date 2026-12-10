@@ -103,6 +103,9 @@ const STEPS: { id: Step; label: string; title: string }[] = [
 // chrome). Four short steps: match → call → room rules → side & stake. Every
 // single-tap choice both selects and advances; every step keeps its state
 // when you jump back through the progress bar, so nothing is picked twice.
+// How long a choice has to sit still before it's prepared (typing "25" is one prepare, not two).
+const WARM_SETTLE_MS = 600;
+
 export function CreateRoomFlow({ initialMatchId, resume = false, vs }: { initialMatchId?: string; resume?: boolean; vs?: string }) {
   const fees = useFeeSettings();
   const router = useRouter();
@@ -228,6 +231,18 @@ export function CreateRoomFlow({ initialMatchId, resume = false, vs }: { initial
     const req = createRequest();
     if (req) warm(req);
   }
+
+  // On the stake step, get the stake ready before the slide: prepare the
+  // current choice once it has settled for a moment. Preparing reads and
+  // reserves the terms for 2 minutes; nothing is signed or sent until the
+  // slide, and the slide only uses it for this exact choice.
+  const warmReq = step === "bet" ? createRequest() : null;
+  const warmKey = warmReq ? JSON.stringify(warmReq) : null;
+  useEffect(() => {
+    if (!warmKey) return;
+    const t = window.setTimeout(() => warm(JSON.parse(warmKey) as StakeRequest), WARM_SETTLE_MS);
+    return () => window.clearTimeout(t);
+  }, [warmKey, warm]);
 
   function submit() {
     if (!currentUser) {

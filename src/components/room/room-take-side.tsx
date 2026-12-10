@@ -35,9 +35,10 @@ export function RoomTakeSide({
     return () => openStakeSheet(null);
   }, [preselect]);
 
-  const panel = (side: EntrySide | null) => (
+  const panel = (side: EntrySide | null, opened = false) => (
     <JoinPanel
       key={side ?? "none"}
+      warmOnOpen={opened}
       roomId={roomId}
       minStakeCents={minStakeCents}
       maxStakeCents={maxStakeCents}
@@ -60,7 +61,7 @@ export function RoomTakeSide({
           <Drawer.Content aria-describedby={undefined} className="fixed inset-x-0 bottom-0 z-40 max-h-[92dvh] rounded-t-sheet bg-background shadow-sheet outline-none md:hidden">
             <Drawer.Title className="sr-only">Take a side</Drawer.Title>
             <Drawer.Handle className="!mx-auto !mt-2 !mb-3 !h-1 !w-9 !rounded-full !bg-line-strong" />
-            <div className="max-h-[calc(92dvh-24px)] overflow-y-auto px-4 pb-[max(env(safe-area-inset-bottom),24px)]">{sheetSide && panel(sheetSide)}</div>
+            <div className="max-h-[calc(92dvh-24px)] overflow-y-auto px-4 pb-[max(env(safe-area-inset-bottom),24px)]">{sheetSide && panel(sheetSide, true)}</div>
           </Drawer.Content>
         </Drawer.Portal>
       </Drawer.Root>
