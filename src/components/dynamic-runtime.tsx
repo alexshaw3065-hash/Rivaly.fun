@@ -16,6 +16,7 @@ import {
 import { ChainEnum } from "@dynamic-labs/sdk-api-core";
 import { SolanaWalletConnectors, isSolanaWallet } from "@dynamic-labs/solana";
 import { EthereumWalletConnectors, isEthereumWallet } from "@dynamic-labs/ethereum";
+import { reportWalletError } from "@/lib/wallet/wallet-error";
 import { elysium, elysiumTestnet } from "@/lib/chain/config";
 import { elysiumWalletWanted } from "@/app/auth/elysium-wallet-action";
 import { syncEvmWalletAddress } from "@/app/auth/wallet-sync-action";
@@ -240,6 +241,7 @@ function ElysiumWalletProvisioner() {
     void (async () => {
       if (!hasEvm) {
         if (!(await elysiumWalletWanted().catch(() => false))) return;
+        const createStarted = Date.now();
         try {
           const deadline = Date.now() + DYNAMIC_HEAD_START_MS;
           while (!hasEvmNow.current && Date.now() < deadline) await new Promise((r) => setTimeout(r, 500));
@@ -249,7 +251,7 @@ function ElysiumWalletProvisioner() {
           await refreshUser();
           await refreshAuth();
         } catch (e) {
-          console.warn("[wallet] couldn't create the Elysium wallet:", e instanceof Error ? e.message : e);
+          reportWalletError("wallet-create", e, Date.now() - createStarted);
           return;
         }
       }

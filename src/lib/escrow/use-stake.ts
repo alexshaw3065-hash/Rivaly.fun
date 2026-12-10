@@ -4,6 +4,7 @@ import { useCallback, useRef, useState } from "react";
 import { prepareStake, submitElysiumStake, type StakeRequest, type SubmitResult } from "@/app/rooms/actions";
 import { useWallet } from "@/lib/wallet/wallet-context";
 import { signStakeDraft } from "@/lib/chain/sign-stake";
+import { WalletTimeoutError, describeWalletError, isUserRejection, reportWalletError, withTimeout } from "@/lib/wallet/wallet-error";
 
 // The browser half of a gasless stake. The server builds the stake's terms;
 // the user's embedded Elysium wallet signs them (no gas); the server checks
@@ -11,6 +12,19 @@ import { signStakeDraft } from "@/lib/chain/sign-stake";
 // progress, not a timer, so the button can say exactly what's happening.
 
 export type StakePhase = "idle" | "preparing" | "confirm" | "locking" | "done";
+
+// How long the wallet gets to sign. No prompt is shown (Dynamic's confirm
+// screen is off), so a healthy wallet answers in a second or two; anything
+// still waiting after this is stuck, not slow.
+const SIGN_TIMEOUT_MS = 60_000;
+
+function signFailure(e: unknown): string {
+  if (e instanceof WalletTimeoutError) return "Your wallet didn't respond within a minute — nothing was sent. Reload the page and try again.";
+  const info = describeWalletError(e);
+  if (isUserRejection(info)) return "Stake cancelled — nothing was sent.";
+  if (/doesn't match what was picked/.test(info.message)) return "The stake changed while it was being prepared — nothing was sent. Try again.";
+  return `Your wallet couldn't sign this stake${info.message ? ` (${info.message.slice(0, 120)})` : ""} — nothing was sent.`;
+}
 
 const short = (addr: string | null) => (addr ? `${addr.slice(0, 4)}…${addr.slice(-4)}` : "another wallet");
 
@@ -78,11 +92,17 @@ export function useStake() {
             : { side: req.side, amountCents: req.amountCents, signer: evmWallet.address };
         setPhase("confirm");
         let sigs;
+        const signStarted = Date.now();
         try {
-          sigs = await signStakeDraft(prep.draft, expected as Parameters<typeof signStakeDraft>[1], evmWallet.signTypedData);
-        } catch {
+          sigs = await withTimeout(
+            signStakeDraft(prep.draft, expected as Parameters<typeof signStakeDraft>[1], evmWallet.signTypedData),
+            SIGN_TIMEOUT_MS,
+          );
+        } catch (e) {
+          // Keep the wallet's real reason (server log + console) and say it plainly.
+          reportWalletError("stake-sign", e, Date.now() - signStarted);
           setPhase("idle");
-          return { ok: false, error: "Stake cancelled — nothing was sent." };
+          return { ok: false, error: signFailure(e) };
         }
         setPhase("locking");
         const res = await submitElysiumStake(prep.intentId, sigs);
