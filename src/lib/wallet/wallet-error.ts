@@ -47,6 +47,27 @@ export function isUserRejection(info: WalletErrorInfo): boolean {
   return info.name === "UserRejectedRequestError" || info.code === "4001" || /user (rejected|denied|cancel)/i.test(info.message);
 }
 
+/**
+ * How long each part of a wallet job took, in milliseconds (a stake: prepare,
+ * each signature, submit; a page: until the wallet was ready to sign). Lands
+ * in the server log next to the failures, so slowness is measured on real
+ * people's phones and connections, not guessed. Fire-and-forget.
+ */
+export function reportWalletTiming(step: "stake-timing" | "wallet-ready", timings: Record<string, number>, ok = true): void {
+  try {
+    const clean: Record<string, number> = {};
+    for (const [k, v] of Object.entries(timings)) if (Number.isFinite(v)) clean[k] = Math.round(v);
+    void fetch("/api/wallet/report", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ step, ok, timings: clean, path: location.pathname }),
+      keepalive: true,
+    }).catch(() => {});
+  } catch {
+    // reporting must never be the thing that breaks
+  }
+}
+
 /** Fire-and-forget: never throws, never blocks the screen. */
 export function reportWalletError(step: string, e: unknown, ms: number): void {
   try {

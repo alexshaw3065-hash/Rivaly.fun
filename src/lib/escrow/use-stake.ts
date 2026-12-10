@@ -4,7 +4,7 @@ import { useCallback, useRef, useState } from "react";
 import { prepareStake, submitElysiumStake, type StakeRequest, type SubmitResult } from "@/app/rooms/actions";
 import { useWallet } from "@/lib/wallet/wallet-context";
 import { signStakeDraft } from "@/lib/chain/sign-stake";
-import { WalletTimeoutError, describeWalletError, isUserRejection, reportWalletError, withTimeout } from "@/lib/wallet/wallet-error";
+import { WalletTimeoutError, describeWalletError, isUserRejection, reportWalletError, reportWalletTiming, withTimeout } from "@/lib/wallet/wallet-error";
 
 // The browser half of a gasless stake. The server builds the stake's terms;
 // the user's embedded Elysium wallet signs them (no gas); the server checks
@@ -73,9 +73,20 @@ export function useStake() {
         return { ok: false, error: walletBlocker(status, address, connectedAddress)?.hint || "Reconnect your wallet to stake." };
       }
       busy.current = true;
+      // How long each part took (ms), reported once the stake ends either way.
+      const t: Record<string, number> = {};
+      const started = performance.now();
+      let reported = false;
+      const report = (ok: boolean) => {
+        if (reported) return;
+        reported = true;
+        t.total = performance.now() - started;
+        reportWalletTiming("stake-timing", t, ok);
+      };
       try {
         setPhase("preparing");
         const prep = await prepareStake(req);
+        t.prepare = performance.now() - started;
         if (!prep.ok) {
           setPhase("idle");
           return prep;
@@ -93,22 +104,40 @@ export function useStake() {
         setPhase("confirm");
         let sigs;
         const signStarted = Date.now();
+        // Each signature timed on its own (sign1 = the stake, sign2 = the
+        // one-time spending approval on a wallet's first stake).
+        const signTypedData = evmWallet.signTypedData;
+        let n = 0;
+        const timedSign: typeof signTypedData = async (data) => {
+          const key = `sign${++n}`;
+          const s = performance.now();
+          try {
+            return await signTypedData(data);
+          } finally {
+            t[key] = performance.now() - s;
+          }
+        };
         try {
           sigs = await withTimeout(
-            signStakeDraft(prep.draft, expected as Parameters<typeof signStakeDraft>[1], evmWallet.signTypedData),
+            signStakeDraft(prep.draft, expected as Parameters<typeof signStakeDraft>[1], timedSign),
             SIGN_TIMEOUT_MS,
           );
         } catch (e) {
           // Keep the wallet's real reason (server log + console) and say it plainly.
           reportWalletError("stake-sign", e, Date.now() - signStarted);
           setPhase("idle");
+          report(false);
           return { ok: false, error: signFailure(e) };
         }
         setPhase("locking");
+        const submitStarted = performance.now();
         const res = await submitElysiumStake(prep.intentId, sigs);
+        t.submit = performance.now() - submitStarted;
         setPhase(res.ok ? "done" : "idle");
+        report(res.ok);
         return res;
       } catch {
+        report(false);
         setPhase("idle");
         return { ok: false, error: "Couldn't reach Rivaly — check your connection and try again." };
       } finally {

@@ -21,6 +21,8 @@ function limited(ip: string): boolean {
 }
 
 const STEPS = new Set(["stake-sign", "wallet-create"]);
+// How long a stake's parts took, and how long a page waited for the wallet.
+const TIMING_STEPS = new Set(["stake-timing", "wallet-ready"]);
 // Anything that looks like a key, signature or address is cut out before logging.
 const scrub = (s: unknown, n: number) =>
   String(s ?? "")
@@ -39,9 +41,20 @@ export async function POST(request: Request) {
     return new Response(null, { status: 400 });
   }
   const step = String(body.step ?? "");
+  const ua = scrub(request.headers.get("user-agent"), 120);
+  if (TIMING_STEPS.has(step)) {
+    // Durations only: short known-looking keys, whole milliseconds.
+    const raw = body.timings && typeof body.timings === "object" ? (body.timings as Record<string, unknown>) : {};
+    const parts = Object.entries(raw)
+      .filter(([k, v]) => /^[a-zA-Z0-9]{1,24}$/.test(k) && typeof v === "number" && Number.isFinite(v) && v >= 0 && v < 3_600_000)
+      .slice(0, 12)
+      .map(([k, v]) => `${k}=${Math.round(v as number)}`);
+    console.log(`[wallet-timing] step=${step} ok=${body.ok === false ? "no" : "yes"} ${parts.join(" ")} path=${scrub(body.path, 80)} ua=${ua}`);
+    return new Response(null, { status: 204 });
+  }
   if (!STEPS.has(step)) return new Response(null, { status: 400 });
   console.warn(
-    `[wallet-report] step=${step} name=${scrub(body.name, 60)} code=${scrub(body.code, 60)} ms=${Number(body.ms) || 0} path=${scrub(body.path, 80)} ua=${scrub(request.headers.get("user-agent"), 120)} message=${scrub(body.message, 500)}`,
+    `[wallet-report] step=${step} name=${scrub(body.name, 60)} code=${scrub(body.code, 60)} ms=${Number(body.ms) || 0} path=${scrub(body.path, 80)} ua=${ua} message=${scrub(body.message, 500)}`,
   );
   return new Response(null, { status: 204 });
 }

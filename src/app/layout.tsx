@@ -103,6 +103,13 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         {/* Badges come from our Supabase CDN — open the connection before the first one is needed. */}
         {crests.base && <link rel="preconnect" href={new URL(crests.base).origin} />}
+        {/* The wallet (Dynamic) talks to these first thing. From Nigeria each
+            new connection is ~0.5s of handshakes, so open them while the app
+            itself loads. crossOrigin for the API/config fetches; the plain one
+            for the wallet's own frame on app.dynamicauth.com. */}
+        <link rel="preconnect" href="https://app.dynamicauth.com" />
+        <link rel="preconnect" href="https://app.dynamicauth.com" crossOrigin="anonymous" />
+        <link rel="preconnect" href="https://dynamic-static-assets.com" crossOrigin="anonymous" />
         <JsonLd data={SITE_GRAPH} />
       </head>
       {/* Deliberately NOT display:flex. Nav's sidebar/header/bottom-bar are

@@ -7,6 +7,7 @@ import { syncWalletAddress } from "@/app/auth/wallet-sync-action";
 import { openAuthModal } from "@/lib/auth-modal-store";
 import { createClient } from "@/lib/supabase/client";
 import { useCurrentUser } from "@/components/current-user-provider";
+import { reportWalletTiming } from "./wallet-error";
 
 // A wallet as the app sees it — published by the Dynamic runtime through the
 // bridge (dynamic-bridge.ts), so nothing here imports Dynamic's SDK.
@@ -293,6 +294,20 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
           : dynamicEvmAddress
             ? "mismatch"
             : "loading";
+
+  // How long this page waited for a wallet that can sign (ms since the page
+  // started loading): once per page load, to the server log. kit = Dynamic's
+  // kit up and its login known; ready = the Elysium wallet can sign.
+  const kitAt = useRef<number | null>(null);
+  useEffect(() => {
+    if (sdkHasLoaded && kitAt.current === null) kitAt.current = performance.now();
+  }, [sdkHasLoaded]);
+  const readyReported = useRef(false);
+  useEffect(() => {
+    if (status !== "ready" || readyReported.current) return;
+    readyReported.current = true;
+    reportWalletTiming("wallet-ready", { kit: kitAt.current ?? NaN, ready: performance.now() });
+  }, [status]);
 
   // Dynamic won't reopen its login while it believes someone is logged in,
   // so clear it first; the sign-in that follows restores both sessions and

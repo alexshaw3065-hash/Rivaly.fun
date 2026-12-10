@@ -4,6 +4,7 @@ import { useEffect, useState, type ComponentType } from "react";
 import { markDynamicFailed, requestDynamic, useDynamicState } from "@/lib/wallet/dynamic-bridge";
 import { useAuthModalState } from "@/lib/auth-modal-store";
 import { signOutPending } from "@/lib/sign-out-state";
+import { useCurrentUser } from "@/components/current-user-provider";
 
 // Sign-in and wallets (Dynamic) without holding up the app. This wrapper
 // imports none of Dynamic's SDK: the page renders and works first, then the
@@ -16,10 +17,15 @@ export function DynamicProvider({ children }: { children: React.ReactNode }) {
   const { openId } = useAuthModalState();
   const [Runtime, setRuntime] = useState<ComponentType | null>(null);
 
+  // Signed in: the wallet is what they came to use, so start at once rather
+  // than waiting for the page to go idle (that wait was ~0.5–2.5s).
+  const signedIn = useCurrentUser() !== null;
+
   // Everyone, in the background, once the page has settled.
   useEffect(() => {
-    // A sign-out that didn't finish last time has to complete: load now.
-    if (signOutPending()) {
+    // A sign-out that didn't finish last time has to complete, and a
+    // signed-in visitor needs their wallet: load now.
+    if (signOutPending() || signedIn) {
       requestDynamic();
       return;
     }
@@ -30,7 +36,7 @@ export function DynamicProvider({ children }: { children: React.ReactNode }) {
     }
     const t = window.setTimeout(() => requestDynamic(), 1200);
     return () => window.clearTimeout(t);
-  }, []);
+  }, [signedIn]);
 
   // Someone tapped Sign in / Sign up before it arrived: load now.
   useEffect(() => {

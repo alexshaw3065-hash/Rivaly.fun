@@ -14,7 +14,7 @@ const STEPS: Record<Exclude<StakePhase, "idle">, { label: string; fill: number }
  * The money button. Idle it's the side's colour and the call to action; once
  * tapped it narrates the real stake — preparing, signing (the slide is the
  * confirmation: Dynamic's own confirm screen is off), locking on-chain,
- * locked — with a ring that fills per step. The ring only spins while something is genuinely in flight.
+ * locked — with a ring that fills per step and spins until the stake is locked.
  *
  * With `slide`, the ready-to-stake state is a slide-to-confirm instead of a
  * tap: money moves on a deliberate gesture. Everything else (sign in,
@@ -40,7 +40,9 @@ export function StakeButton({
     return <SlideToConfirm label={children} onConfirm={onClick} track={color} knob="white" ink="white" />;
   }
   const step = phase === "idle" ? null : STEPS[phase];
-  const busy = phase === "preparing" || phase === "locking";
+  // Signing is in flight too (the wallet is working with Dynamic's servers),
+  // so the ring keeps turning through it; only "done" is still.
+  const busy = phase === "preparing" || phase === "confirm" || phase === "locking";
   const r = 8;
   const c = 2 * Math.PI * r;
 
