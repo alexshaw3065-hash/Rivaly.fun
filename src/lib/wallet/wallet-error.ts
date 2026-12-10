@@ -53,7 +53,7 @@ export function isUserRejection(info: WalletErrorInfo): boolean {
  * in the server log next to the failures, so slowness is measured on real
  * people's phones and connections, not guessed. Fire-and-forget.
  */
-export function reportWalletTiming(step: "stake-timing" | "wallet-ready", timings: Record<string, number>, ok = true): void {
+export function reportWalletTiming(step: "stake-timing" | "wallet-ready" | "sign-in", timings: Record<string, number>, ok = true): void {
   try {
     const clean: Record<string, number> = {};
     for (const [k, v] of Object.entries(timings)) if (Number.isFinite(v)) clean[k] = Math.round(v);

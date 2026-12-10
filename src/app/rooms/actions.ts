@@ -1,5 +1,6 @@
 "use server";
 
+import { stepTimer, type StepTimer } from "@/lib/server-timing";
 import { randomUUID } from "node:crypto";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -113,14 +114,16 @@ interface Validated {
   elysium: RoomTerms;
 }
 
-async function validate(req: StakeRequest): Promise<Validated | Fail> {
+async function validate(req: StakeRequest, timer?: StepTimer): Promise<Validated | Fail> {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
+  timer?.mark("auth");
   if (!user) return { ok: false, error: "Sign in to continue.", code: "not_signed_in" };
 
   const { data: profile } = await supabase.from("profiles").select("evm_wallet_address").eq("id", user.id).maybeSingle();
+  timer?.mark("profile");
   const evmWallet = evmAddress(profile?.evm_wallet_address);
   const NO_WALLET: Fail = { ok: false, error: "Your wallet is still being set up — try again in a moment.", code: "no_wallet" };
   const PAUSED: Fail = { ok: false, error: "Stakes are paused right now — try again soon." };
@@ -274,15 +277,23 @@ async function validate(req: StakeRequest): Promise<Validated | Fail> {
 
 /** Step 1: validate and build the exact stake terms for the user's wallet to sign. */
 export async function prepareStake(req: StakeRequest): Promise<PrepareResult> {
-  const v = await validate(req);
-  if ("ok" in v) return v;
+  // Measures each step (server log only); changes nothing about the stake.
+  const timer = stepTimer("stake-prepare");
+  const v = await validate(req, timer);
+  timer.mark("checks");
+  if ("ok" in v) {
+    timer.done(false, { kind: req.kind });
+    return v;
+  }
 
   const intentId = randomUUID();
 
   let draft;
   try {
     draft = await prepareElysium(v.wallet, v.elysium);
+    timer.mark("draft");
   } catch (e) {
+    timer.done(false, { kind: req.kind, at: "draft" });
     return { ok: false, error: readable(e) };
   }
   const { error } = await createAdminClient().from("stake_intents").insert({
@@ -298,6 +309,8 @@ export async function prepareStake(req: StakeRequest): Promise<PrepareResult> {
     message_base64: draft.messageBase64,
     last_valid_block_height: draft.deadline,
   });
+  timer.mark("save");
+  timer.done(!error, { kind: req.kind });
   if (error) return { ok: false, error: "Couldn't start the stake — try again." };
   return { ok: true, intentId, chain: "elysium", draft: draft.draftJson };
 }
@@ -314,11 +327,17 @@ export async function submitElysiumStake(
   intentId: string,
   signatures: { stake: string; usdcPermit?: string | null },
 ): Promise<SubmitResult> {
+  // Measures each step (server log only); changes nothing about the stake.
+  const timer = stepTimer("stake-submit");
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return { ok: false, error: "Sign in to continue.", code: "not_signed_in" };
+  timer.mark("auth");
+  if (!user) {
+    timer.done(false, { at: "auth" });
+    return { ok: false, error: "Sign in to continue.", code: "not_signed_in" };
+  }
   if (!HEX_SIG.test(signatures?.stake ?? "") || (signatures.usdcPermit != null && !HEX_SIG.test(signatures.usdcPermit))) {
     return { ok: false, error: "Your wallet's signature didn't match — try again." };
   }
@@ -335,20 +354,32 @@ export async function submitElysiumStake(
     .gt("expires_at", new Date().toISOString())
     .select("*")
     .maybeSingle();
-  if (!intent) return { ok: false, error: "That stake expired — tap again to retry." };
+  timer.mark("claim");
+  if (!intent) {
+    timer.done(false, { at: "claim" });
+    return { ok: false, error: "That stake expired — tap again to retry." };
+  }
   if (!elysiumRoomOf(intent)) {
     await admin.from("stake_intents").update({ status: "failed", error: "wrong submit path" }).eq("id", intentId);
     return { ok: false, error: "Couldn't send the stake — try again." };
   }
 
   try {
-    const res = await submitElysium(admin, user.id, intent, {
-      stake: signatures.stake as Hex,
-      usdcPermit: (signatures.usdcPermit ?? null) as Hex | null,
-    });
+    const res = await submitElysium(
+      admin,
+      user.id,
+      intent,
+      {
+        stake: signatures.stake as Hex,
+        usdcPermit: (signatures.usdcPermit ?? null) as Hex | null,
+      },
+      timer,
+    );
+    timer.done(res.ok, { kind: String(intent.kind) });
     if (!res.ok) return { ok: false, error: res.error };
     return { ok: true, roomId: res.roomId, inviteCode: res.inviteCode, signature: res.txHash };
   } catch {
+    timer.done(false, { at: "send" });
     // Left 'submitted': the recovery pass finishes it from the queue.
     return { ok: false, error: "Your stake is still confirming — it'll show up in a moment." };
   }

@@ -16,7 +16,7 @@ import {
 import { ChainEnum } from "@dynamic-labs/sdk-api-core";
 import { SolanaWalletConnectors, isSolanaWallet } from "@dynamic-labs/solana";
 import { EthereumWalletConnectors, isEthereumWallet } from "@dynamic-labs/ethereum";
-import { reportWalletError } from "@/lib/wallet/wallet-error";
+import { reportWalletError, reportWalletTiming } from "@/lib/wallet/wallet-error";
 import { elysium, elysiumTestnet } from "@/lib/chain/config";
 import { elysiumWalletWanted } from "@/app/auth/elysium-wallet-action";
 import { syncEvmWalletAddress } from "@/app/auth/wallet-sync-action";
@@ -361,22 +361,30 @@ export function DynamicRuntime() {
       setBridgeError("That's taking longer than expected — try again.");
     }, BRIDGE_TIMEOUT_MS);
 
+    // How long each part took (ms), to the server log; measures only.
+    const signInTimes: Record<string, number> = {};
+    const signInStarted = performance.now();
+    let signInOk = false;
     try {
       const result = await bridgeDynamicSession(dynamicJwt);
+      signInTimes.bridge = performance.now() - signInStarted;
       if (!result.ok) {
         if (!timedOut) setBridgeError(result.error);
         return;
       }
 
       const supabase = createClient();
+      const sessionStarted = performance.now();
       const { error } = await supabase.auth.verifyOtp({
         token_hash: result.hashedToken,
         type: "magiclink",
       });
+      signInTimes.session = performance.now() - sessionStarted;
       if (error) {
         if (!timedOut) setBridgeError("Couldn't sign you in — try again.");
         return;
       }
+      signInOk = true;
 
       // Read off the auth-modal store rather than the URL — the modal can
       // now open over any page (not just a dedicated /login?next=...
@@ -393,6 +401,9 @@ export function DynamicRuntime() {
       router.refresh();
     } finally {
       clearTimeout(timeoutId);
+      // sincePageStart: how far into this page load the sign-in finished
+      // (covers Dynamic's own login steps before ours started).
+      reportWalletTiming("sign-in", { ...signInTimes, total: performance.now() - signInStarted, sincePageStart: performance.now() }, signInOk);
       // The runtime is mounted once at the root and never
       // unmounts on a client-side navigation — router.push above changes
       // the page underneath, not this component, so bridging has to be

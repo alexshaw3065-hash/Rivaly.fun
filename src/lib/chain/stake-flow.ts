@@ -10,6 +10,7 @@
 //            so it's delivered even if this request dies); after kick-off the
 //            stake plays and settlement pays it like any other position.
 
+import type { StepTimer } from "@/lib/server-timing";
 import type { Address, Hex } from "viem";
 import { getAddress, isAddress } from "viem";
 import type { createAdminClient } from "@/lib/supabase/admin";
@@ -198,7 +199,7 @@ const DB_ERRORS: Record<string, string> = {
  * through the queue and, once it's on chain, writes the room / entry.
  * The intent must already be claimed ('submitted') by the caller.
  */
-export async function submitElysium(admin: Admin, userId: string, intent: IntentLike, sigs: StakeSignatures): Promise<ElysiumSubmit> {
+export async function submitElysium(admin: Admin, userId: string, intent: IntentLike, sigs: StakeSignatures, timer?: StepTimer): Promise<ElysiumSubmit> {
   const roomId = elysiumRoomOf(intent);
   if (!roomId) return { ok: false, error: "Couldn't send the stake — try again." };
   let draft: StakeDraft;
@@ -222,6 +223,7 @@ export async function submitElysium(admin: Admin, userId: string, intent: Intent
   const sigOk =
     (await verifyUserSignature(msgs.stake, draft.staker, sigs.stake)) &&
     (!msgs.usdcPermit || (!!sigs.usdcPermit && (await verifyUserSignature(msgs.usdcPermit, draft.staker, sigs.usdcPermit))));
+  timer?.mark("verify");
   if (!sigOk) return fail(admin, intent.id, "Your wallet's signature didn't match — try again.");
 
   let data: Hex;
@@ -241,12 +243,12 @@ export async function submitElysium(admin: Admin, userId: string, intent: Intent
     roomId: intent.kind === "join" ? roomId : undefined,
     userId,
     ref: { intent: intent.id, room: roomId },
-  });
-  return afterStakeTx(admin, userId, intent, draft, row);
+  }, undefined, undefined, timer);
+  return afterStakeTx(admin, userId, intent, draft, row, timer);
 }
 
 /** Decides from the stake's queue row: finish, wait, or fail. Shared with recovery. */
-async function afterStakeTx(admin: Admin, userId: string, intent: IntentLike, draft: StakeDraft, row: TxRow): Promise<ElysiumSubmit> {
+async function afterStakeTx(admin: Admin, userId: string, intent: IntentLike, draft: StakeDraft, row: TxRow, timer?: StepTimer): Promise<ElysiumSubmit> {
   if (row.status === "cancelled" || row.status === "reverted") {
     // Never sent, or sent and refused: no money moved.
     return fail(admin, intent.id, "Couldn't place the stake — nothing was taken. Try again.");
@@ -256,11 +258,13 @@ async function afterStakeTx(admin: Admin, userId: string, intent: IntentLike, dr
   }
   const txHash = row.tx_hash as Hex;
   await admin.from("stake_intents").update({ tx_signature: txHash }).eq("id", intent.id);
+  timer?.mark("saveTx");
 
   // The contract is the truth: the position must be there, on the right side, for the right amount.
   const roomId = elysiumRoomOf(intent)!;
   const side = draft.terms.side === 1 ? "yes" : "no";
   const pos = await readPosition(chainReader(), cfg(), roomId, draft.staker);
+  timer?.mark("position");
   if (pos.status !== "active" || pos.side !== side || pos.amountCents !== Number(draft.terms.amountCents)) {
     return { ok: false, pending: true, error: "Your stake is still confirming — it'll show up in a moment." };
   }
@@ -272,6 +276,7 @@ async function afterStakeTx(admin: Admin, userId: string, intent: IntentLike, dr
           .rpc("create_room_with_stake", { p_user: userId, ...payload, p_side: side, p_stake: intent.amount_cents, p_stake_tx: txHash })
           .single<{ room_id: string; invite_code: string }>()
       : await admin.rpc("join_room_with_stake", { p_user: userId, p_room: roomId, p_side: side, p_amount: intent.amount_cents, p_stake_tx: txHash });
+  timer?.mark("record");
 
   if (write.error) {
     // Already written by an earlier attempt (this is a retry or recovery)?
@@ -296,6 +301,7 @@ async function afterStakeTx(admin: Admin, userId: string, intent: IntentLike, dr
   const created = intent.kind === "create" ? (write.data as { room_id: string; invite_code: string }) : null;
   const finalRoom = created?.room_id ?? roomId;
   await admin.from("stake_intents").update({ status: "completed", room_id: finalRoom }).eq("id", intent.id);
+  timer?.mark("finish");
   return { ok: true, roomId: finalRoom, inviteCode: created?.invite_code ?? null, txHash };
 }
 

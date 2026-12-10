@@ -1,6 +1,7 @@
 "use server";
 
 import { verifyDynamicToken } from "@/lib/dynamic-jwt";
+import { stepTimer } from "@/lib/server-timing";
 import { cookies } from "next/headers";
 import { after } from "next/server";
 import { grantSignupBonus } from "@/lib/grants/signup";
@@ -19,10 +20,14 @@ export type BridgeDynamicSessionResult =
 // returns is a completely normal Supabase session — same speed, same RLS,
 // same everything, forever, as any other user.
 export async function bridgeDynamicSession(dynamicJwt: string): Promise<BridgeDynamicSessionResult> {
+  // Measures each step (server log only); changes nothing about signing in.
+  const timer = stepTimer("sign-in-bridge");
   let dynamicUser;
   try {
     dynamicUser = await verifyDynamicToken(dynamicJwt);
+    timer.mark("verify");
   } catch {
+    timer.done(false, { at: "verify" });
     return { ok: false, error: "Couldn't verify your login — try again." };
   }
 
@@ -33,6 +38,7 @@ export async function bridgeDynamicSession(dynamicJwt: string): Promise<BridgeDy
     .select("id, username_is_placeholder, dynamic_wallet_address")
     .eq("dynamic_user_id", dynamicUser.dynamicUserId)
     .maybeSingle();
+  timer.mark("lookup");
 
   let userId = existing?.id as string | undefined;
   let email = dynamicUser.email;
@@ -54,18 +60,21 @@ export async function bridgeDynamicSession(dynamicJwt: string): Promise<BridgeDy
       },
     });
     if (createError || !created.user) {
+      timer.done(false, { at: "create" });
       return { ok: false, error: "Couldn't create your account — try again." };
     }
     userId = created.user.id;
     // Where this person first came from (first-party cookie set by the
     // tracker), for acquisition analytics. Best-effort.
     await recordAcquisition(admin, userId).catch(() => undefined);
+    timer.mark("create");
   } else if (!email) {
     // Returning user, this login didn't carry an email (e.g. logged in via
     // wallet this time) — look up the one already on file rather than
     // re-derive it, so the magiclink below always targets a stable address.
     const { data: userRow } = await admin.auth.admin.getUserById(userId);
     email = userRow.user?.email ?? null;
+    timer.mark("email");
   }
 
   // Self-healing, not just set-once-at-creation: confirmed via Dynamic's
@@ -98,6 +107,7 @@ export async function bridgeDynamicSession(dynamicJwt: string): Promise<BridgeDy
       : null;
 
   if (!email) {
+    timer.done(false, { at: "email" });
     return { ok: false, error: "Couldn't sign you in — try again." };
   }
 
@@ -105,7 +115,9 @@ export async function bridgeDynamicSession(dynamicJwt: string): Promise<BridgeDy
     walletUpdate ?? Promise.resolve(null),
     admin.auth.admin.generateLink({ type: "magiclink", email }),
   ]);
+  timer.mark("link");
   if (linkError || !link) {
+    timer.done(false, { at: "link" });
     return { ok: false, error: "Couldn't sign you in — try again." };
   }
 
@@ -119,6 +131,8 @@ export async function bridgeDynamicSession(dynamicJwt: string): Promise<BridgeDy
 
   // Admin analytics: a sign-in (best-effort — never blocks signing in).
   await admin.from("platform_events").insert({ type: "USER_LOGIN", user_id: userId, source: "app" }).then(() => undefined, () => undefined);
+  timer.mark("event");
+  timer.done(true, { new: existing ? "no" : "yes" });
 
   return { ok: true, hashedToken: link.properties.hashed_token, usernameIsPlaceholder };
 }

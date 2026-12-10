@@ -18,6 +18,7 @@
 // Server-only in practice (it needs signers from server.ts), but it takes its
 // store and clients as arguments so it can be tested against a local chain.
 
+import type { StepTimer } from "@/lib/server-timing";
 import {
   keccak256,
   type Address,
@@ -100,6 +101,8 @@ export interface QueueDeps {
   /** Give up on a job that keeps failing its pre-send check, before it has a nonce. */
   maxPreflightAttempts?: number;
   now?: () => number;
+  /** Timing only: marks each send step (gas, nonce, fees, sign, save, broadcast, receipt). */
+  timer?: StepTimer;
 }
 
 const STUCK_AFTER_MS = 45_000;
@@ -164,6 +167,7 @@ export async function processQueue(deps: QueueDeps): Promise<void> {
 async function processSender(deps: QueueDeps, role: Role) {
   const from = signer(deps, role).account.address;
   const rows = await deps.store.open(deps.chainId, from);
+  deps.timer?.mark("tx.open");
   // Sent jobs first, then queued ones in nonce order (jobs that already hold a
   // nonce before new ones), so a gap is always filled before anything after it.
   const order = (r: TxRow) => (r.status === "sent" ? 0 : r.nonce !== null ? 1 : 2);
@@ -251,6 +255,7 @@ async function sendQueued(deps: QueueDeps, row: TxRow): Promise<boolean> {
       value: BigInt(job.value_wei),
     });
     gas = (estimate * GAS_HEADROOM_PERCENT) / HUNDRED;
+    deps.timer?.mark("tx.gas");
   } catch (error) {
     const reason = short(error);
     if (job.nonce === null) {
@@ -278,6 +283,7 @@ async function sendQueued(deps: QueueDeps, row: TxRow): Promise<boolean> {
       const fresh = await deps.store.byKey(job.idempotency_key);
       if (!fresh || fresh.status !== "queued") return true; // another server sent it
       base = fresh;
+      deps.timer?.mark("tx.nonce");
     } catch (error) {
       await deps.store.update(job.id, job.updated_at, { last_error: short(error), updated_at: nowIso(deps) });
       return false;
@@ -286,7 +292,9 @@ async function sendQueued(deps: QueueDeps, row: TxRow): Promise<boolean> {
 
   try {
     const fee = await fees(deps);
+    deps.timer?.mark("tx.fees");
     const { serialized, hash } = await signAndHash(deps, job, nonce, gas, fee);
+    deps.timer?.mark("tx.sign");
     // Write-ahead: the hash is recorded before the network sees it.
     const saved = await deps.store.update(job.id, base.updated_at, {
       status: "sent",
@@ -305,7 +313,9 @@ async function sendQueued(deps: QueueDeps, row: TxRow): Promise<boolean> {
       updated_at: nowIso(deps),
     });
     if (!saved) return false; // another server got there first; it owns this send
+    deps.timer?.mark("tx.save");
     const failed = await broadcast(deps, serialized);
+    deps.timer?.mark("tx.broadcast");
     if (failed) {
       // Recorded as sent with a hash the network may not have: checkSent re-sends it.
       await deps.store.update(saved.id, saved.updated_at, { last_error: failed, updated_at: nowIso(deps) });
@@ -321,6 +331,7 @@ async function checkSent(deps: QueueDeps, row: TxRow) {
   const hashes = [row.tx_hash!, ...row.replaced_hashes];
   for (const hash of hashes) {
     const receipt = await receiptOf(deps, hash);
+    deps.timer?.mark("tx.receipt");
     if (!receipt) continue;
     const cancelled = typeof row.ref?.cancelled === "string";
     await deps.store.update(row.id, row.updated_at, {
@@ -400,15 +411,31 @@ async function checkSent(deps: QueueDeps, row: TxRow) {
 }
 
 /** Enqueues a job and works the queue until it's mined or `timeoutMs` passes. */
-export async function settleJob(deps: QueueDeps, job: NewJob, timeoutMs = 20_000, pollMs = 500): Promise<TxRow> {
+export async function settleJob(depsIn: QueueDeps, job: NewJob, timeoutMs = 20_000, pollMs = 500, timer?: StepTimer): Promise<TxRow> {
+  const deps = timer ? { ...depsIn, timer } : depsIn;
   await enqueue(deps, job);
+  timer?.mark("enqueue");
   const deadline = Date.now() + timeoutMs;
+  // Timing only (when a timer is passed): queue passes until the job was
+  // broadcast ("send") vs until it was mined ("confirm"), and the waits.
+  let passes = 0;
+  let sent = false;
   for (;;) {
+    passes++;
     await processSender(deps, job.role);
     const row = await deps.store.byKey(job.key);
+    timer?.mark(sent ? "confirm" : "send");
+    if (row?.tx_hash) sent = true;
     if (!row) throw new Error("job vanished");
-    if (row.status === "confirmed" || row.status === "reverted" || row.status === "cancelled") return row;
-    if (Date.now() >= deadline) return row;
+    if (row.status === "confirmed" || row.status === "reverted" || row.status === "cancelled") {
+      timer?.add("passes", passes);
+      return row;
+    }
+    if (Date.now() >= deadline) {
+      timer?.add("passes", passes);
+      return row;
+    }
     await new Promise((r) => setTimeout(r, pollMs));
+    timer?.mark("wait");
   }
 }

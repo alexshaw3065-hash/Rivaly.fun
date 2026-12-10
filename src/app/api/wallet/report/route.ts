@@ -21,8 +21,8 @@ function limited(ip: string): boolean {
 }
 
 const STEPS = new Set(["stake-sign", "wallet-create"]);
-// How long a stake's parts took, and how long a page waited for the wallet.
-const TIMING_STEPS = new Set(["stake-timing", "wallet-ready"]);
+// How long a stake's parts took, how long a page waited for the wallet, and signing in.
+const TIMING_STEPS = new Set(["stake-timing", "wallet-ready", "sign-in"]);
 // Anything that looks like a key, signature or address is cut out before logging.
 const scrub = (s: unknown, n: number) =>
   String(s ?? "")
