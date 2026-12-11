@@ -185,7 +185,7 @@ export function Nav({ children }: { children: ReactNode }) {
           profiles (product decision, 2026-09-30: it sat over the stats and the
           wallet's Deposit/Withdraw) or the company and legal pages, which
           are for reading. */}
-      {!pathname.startsWith("/rooms/") && pathname !== "/arena" && !pathname.startsWith("/profile") && !COMPANY_TABS.some((t) => t.href === pathname) && (
+      {!pathname.startsWith("/rooms/") && pathname !== "/arena" && !pathname.startsWith("/profile") && pathname !== "/roadmap" && !COMPANY_TABS.some((t) => t.href === pathname) && (
         <Link
           href="/rooms/create"
           prefetch

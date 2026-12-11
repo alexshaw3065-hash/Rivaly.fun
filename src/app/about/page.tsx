@@ -149,8 +149,9 @@ export default function AboutPage() {
           slow connection.
         </p>
         <p>
-          Before real money goes live: mainnet, local-currency deposits and withdrawals, and self-serve responsible-play tools. How we think
-          about that is on our <Link href="/responsible-play">Responsible play</Link> page.
+          Before real money goes live on mainnet: a security audit and self-serve responsible-play tools. Local-currency deposits and
+          withdrawals come after. The order is on our <Link href="/roadmap">roadmap</Link>, and how we think about play is on our{" "}
+          <Link href="/responsible-play">Responsible play</Link> page.
         </p>
       </DocSection>
 
