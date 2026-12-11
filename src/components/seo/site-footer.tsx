@@ -4,7 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { SOCIALS } from "@/lib/socials";
 import { LeagueMark } from "@/components/league-mark";
 import { isStuckMatch } from "@/lib/stuck-match";
-import { XIcon, TiktokIcon, LinkedInIcon } from "@/components/icons";
+import { XIcon, TiktokIcon, LinkedInIcon, TelegramIcon } from "@/components/icons";
 
 // The way out to everything a first-time visitor (or a search engine / AI
 // crawler) might want next, plus the one-line definition of Rivaly in plain
@@ -18,7 +18,7 @@ import { XIcon, TiktokIcon, LinkedInIcon } from "@/components/icons";
 // browser, so without these a crawler's only way to a room is the sitemap.
 
 const COMPETITIONS = ["Premier League", "Champions League", "La Liga", "Serie A", "Bundesliga", "Ligue 1", "MLS", "NFL"];
-const SOCIAL_ICONS = { x: XIcon, tiktok: TiktokIcon, linkedin: LinkedInIcon } as const;
+const SOCIAL_ICONS = { x: XIcon, telegram: TelegramIcon, tiktok: TiktokIcon, linkedin: LinkedInIcon } as const;
 const GROUPS: { title: string; links: { href: string; label: string }[] }[] = [
   {
     title: "Rivaly",

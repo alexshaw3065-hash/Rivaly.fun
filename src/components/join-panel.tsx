@@ -18,8 +18,6 @@ import { CallItPrompt } from "./arena/call-it-prompt";
 import { estimateWin, pct } from "@/lib/fees";
 import { haptic } from "@/lib/haptics";
 import { SidePill } from "./ui/controls";
-import { TelegramIcon } from "./icons";
-import { TELEGRAM_GROUP } from "@/lib/socials";
 import { Button } from "./ui/button";
 
 const SIDE = {
@@ -136,15 +134,6 @@ export function JoinPanel({
           </a>
         )}
         {canCall && entered.cents !== null && <CallItPrompt roomId={roomId} side={entered.side} />}
-        <a
-          href={TELEGRAM_GROUP}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="press-row -mx-4 -mb-4 mt-3 flex min-h-11 items-center gap-2 rounded-b-card border-t border-line px-4 py-3 text-label text-secondary hover:bg-overlay-1 hover:text-foreground"
-        >
-          <TelegramIcon />
-          Argue about it in our Telegram
-        </a>
       </div>
     );
   }

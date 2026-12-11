@@ -6,7 +6,7 @@ import { MoreIcon, SunIcon, MoonIcon, XIcon, TiktokIcon, LinkedInIcon, TelegramI
 import { ThemeToggle, useIsLightTheme } from "./theme-toggle";
 import { useCurrentUser } from "./current-user-provider";
 import { useSignOut } from "@/lib/use-sign-out";
-import { SOCIALS, TELEGRAM_GROUP } from "@/lib/socials";
+import { SOCIALS } from "@/lib/socials";
 import { openHowItWorks } from "@/lib/how-it-works-store";
 import { COMPANY_GROUPS } from "@/lib/company";
 
@@ -26,7 +26,7 @@ function Chevron() {
 const ROW = "flex min-h-11 w-full items-center justify-between px-4 py-2 text-left text-body text-foreground transition-colors duration-100 hover:bg-overlay-1 active:bg-overlay-2";
 
 // Rivaly's official accounts (src/lib/socials.ts).
-const SOCIAL_ICONS = { x: XIcon, tiktok: TiktokIcon, linkedin: LinkedInIcon } as const;
+const SOCIAL_ICONS = { x: XIcon, telegram: TelegramIcon, tiktok: TiktokIcon, linkedin: LinkedInIcon } as const;
 
 // A real anchored dropdown — positioned off its trigger corner, not a
 // full-width bottom sheet. `absolute` (not `fixed`) inside a `relative`
@@ -85,14 +85,6 @@ export function MobileMoreMenu() {
               <ThemeToggle />
             </div>
           </div>
-
-          <a href={TELEGRAM_GROUP} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)} className={`${ROW} border-t border-line`}>
-            <span className="flex items-center gap-2">
-              <TelegramIcon />
-              Join the Telegram
-            </span>
-            <Chevron />
-          </a>
 
           {ROW_GROUPS.map((group, gi) => (
             <nav key={group.title} aria-label={group.title} className="border-t border-line pb-1.5 pt-3">
