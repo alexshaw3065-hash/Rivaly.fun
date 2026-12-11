@@ -124,7 +124,7 @@ export function CreateRoomFlow({ initialMatchId, resume = false, vs }: { initial
   const [stakeDollars, setStakeDollars] = useState("");
   const [result, setResult] = useState<{ roomId: string; inviteCode: string; signature: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const { stake, warm, phase, walletReady, blocker, reconnect } = useStake();
+  const { stake, warm, phase, slow, walletReady, blocker, reconnect } = useStake();
 
   // Tapped while the wallet is still arriving (the sign-in kit loads in the
   // background): hold the tap and carry it out the moment the wallet is ready,
@@ -479,6 +479,7 @@ export function CreateRoomFlow({ initialMatchId, resume = false, vs }: { initial
             )}
             <StakeButton
               phase={phase}
+              slow={slow}
               onClick={submit}
               onStart={warmUp}
               disabled={currentUser ? (blocker ? queued : !ready) : Boolean(stakeProblem || limits.error)}

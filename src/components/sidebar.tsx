@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { HomeIcon, SearchIcon, ColosseumIcon, ChevronIcon, PersonIcon, XIcon, TiktokIcon, LinkedInIcon } from "./icons";
 import { RivalyMark, RivalyWordmark } from "./rivaly-wordmark";
-import { SOCIALS } from "@/lib/socials";
+import { SOCIALS, TELEGRAM_GROUP } from "@/lib/socials";
 import { COMPANY_TABS } from "@/lib/company";
 import { Avatar } from "./avatar";
 import { useCurrentUser } from "./current-user-provider";
@@ -93,6 +93,9 @@ export function Sidebar() {
             {l.label}
           </Link>
         ))}
+        <a href={TELEGRAM_GROUP} target="_blank" rel="noopener noreferrer" className="transition-colors duration-100 hover:text-secondary">
+          Join the Telegram
+        </a>
       </nav>
 
       <div className="sb-full flex shrink-0 items-center gap-1 px-4 pb-2">

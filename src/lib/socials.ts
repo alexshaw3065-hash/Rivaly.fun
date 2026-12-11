@@ -5,3 +5,6 @@ export const SOCIALS = [
   { key: "tiktok", label: "TikTok", href: "https://www.tiktok.com/@rivaly_fun" },
   { key: "linkedin", label: "LinkedIn", href: "https://www.linkedin.com/company/rivaly-fun/" },
 ] as const;
+
+/** The community group anyone can join (@Rivaly_fun on Telegram). */
+export const TELEGRAM_GROUP = "https://t.me/Rivaly_fun";

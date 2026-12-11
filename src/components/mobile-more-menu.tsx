@@ -2,11 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { MoreIcon, SunIcon, MoonIcon, XIcon, TiktokIcon, LinkedInIcon } from "./icons";
+import { MoreIcon, SunIcon, MoonIcon, XIcon, TiktokIcon, LinkedInIcon, TelegramIcon } from "./icons";
 import { ThemeToggle, useIsLightTheme } from "./theme-toggle";
 import { useCurrentUser } from "./current-user-provider";
 import { useSignOut } from "@/lib/use-sign-out";
-import { SOCIALS } from "@/lib/socials";
+import { SOCIALS, TELEGRAM_GROUP } from "@/lib/socials";
 import { openHowItWorks } from "@/lib/how-it-works-store";
 import { COMPANY_GROUPS } from "@/lib/company";
 
@@ -85,6 +85,14 @@ export function MobileMoreMenu() {
               <ThemeToggle />
             </div>
           </div>
+
+          <a href={TELEGRAM_GROUP} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)} className={`${ROW} border-t border-line`}>
+            <span className="flex items-center gap-2">
+              <TelegramIcon />
+              Join the Telegram
+            </span>
+            <Chevron />
+          </a>
 
           {ROW_GROUPS.map((group, gi) => (
             <nav key={group.title} aria-label={group.title} className="border-t border-line pb-1.5 pt-3">

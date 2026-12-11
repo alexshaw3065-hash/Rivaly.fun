@@ -4,6 +4,7 @@ import { useCallback, useRef, useState } from "react";
 import { prepareStake, submitElysiumStake, type PrepareResult, type StakeRequest, type SubmitResult } from "@/app/rooms/actions";
 import { useWallet } from "@/lib/wallet/wallet-context";
 import { signStakeDraft } from "@/lib/chain/sign-stake";
+import { isSigningPageFailure, signWithRetry } from "./sign-retry";
 import { WalletTimeoutError, describeWalletError, isUserRejection, reportWalletError, reportWalletTiming, withTimeout } from "@/lib/wallet/wallet-error";
 
 // The browser half of a gasless stake. The server builds the stake's terms;
@@ -13,14 +14,16 @@ import { WalletTimeoutError, describeWalletError, isUserRejection, reportWalletE
 
 export type StakePhase = "idle" | "preparing" | "confirm" | "locking" | "done";
 
-// How long the wallet gets to sign. No prompt is shown (Dynamic's confirm
-// screen is off), so a healthy wallet answers in a second or two; anything
-// still waiting after this is stuck, not slow.
-const SIGN_TIMEOUT_MS = 60_000;
+// Still signing after this: say so on screen. A healthy wallet is done by
+// then; a busy computer may still be opening its signing page (sign-retry.ts).
+const SLOW_SIGN_MS = 8_000;
 
 function signFailure(e: unknown): string {
-  if (e instanceof WalletTimeoutError) return "Your wallet didn't respond within a minute — nothing was sent. Reload the page and try again.";
+  if (e instanceof WalletTimeoutError) return "Your wallet took too long to answer. Nothing was sent. Reload the page and try again.";
   const info = describeWalletError(e);
+  if (isSigningPageFailure(info.message)) {
+    return "Your browser is taking too long to open the secure signing page. Nothing was sent. Close some tabs and try again, or use your phone.";
+  }
   if (isUserRejection(info)) return "Stake cancelled — nothing was sent.";
   if (/doesn't match what was picked/.test(info.message)) return "The stake changed while it was being prepared — nothing was sent. Try again.";
   return `Your wallet couldn't sign this stake${info.message ? ` (${info.message.slice(0, 120)})` : ""} — nothing was sent.`;
@@ -69,6 +72,8 @@ export function useStake() {
   // This account's Elysium wallet signs every stake ("ready" means it's here).
   const evmWallet = signingWallet;
   const [phase, setPhase] = useState<StakePhase>("idle");
+  // Signing is taking longer than it should (the button explains the wait).
+  const [slow, setSlow] = useState(false);
   const busy = useRef(false);
   // A prepare already on its way for a stake the user has started sliding.
   const warmRef = useRef<{ key: string; at: number; result: Promise<PrepareResult | null> } | null>(null);
@@ -136,8 +141,9 @@ export function useStake() {
             ? { side: req.room.side, amountCents: req.room.stakeCents, signer: evmWallet.address }
             : { side: req.side, amountCents: req.amountCents, signer: evmWallet.address };
         setPhase("confirm");
-        let sigs;
+        let signed;
         const signStarted = Date.now();
+        const slowTimer = setTimeout(() => setSlow(true), SLOW_SIGN_MS);
         // Each signature timed on its own (sign1 = the stake, sign2 = the
         // one-time spending approval on a wallet's first stake).
         const signTypedData = evmWallet.signTypedData;
@@ -152,20 +158,38 @@ export function useStake() {
           }
         };
         try {
-          sigs = await withTimeout(
-            signStakeDraft(prep.draft, expected as Parameters<typeof signStakeDraft>[1], timedSign),
-            SIGN_TIMEOUT_MS,
-          );
+          signed = await signWithRetry<PrepareResult, Awaited<ReturnType<typeof signStakeDraft>>>({
+            prep,
+            wallet: timedSign,
+            sign: (p, wallet, limitMs) =>
+              withTimeout(signStakeDraft(p.draft, expected as Parameters<typeof signStakeDraft>[1], wallet), limitMs),
+            prepareAgain: () => prepareStake(req),
+            isPageFailure: (e) => isSigningPageFailure(describeWalletError(e).message),
+            onRetry: (e) => {
+              reportWalletError("stake-sign", e, Date.now() - signStarted);
+              t.retry = 1;
+              n = 0;
+              setSlow(true);
+            },
+          });
         } catch (e) {
           // Keep the wallet's real reason (server log + console) and say it plainly.
           reportWalletError("stake-sign", e, Date.now() - signStarted);
           setPhase("idle");
           report(false);
           return { ok: false, error: signFailure(e) };
+        } finally {
+          clearTimeout(slowTimer);
+          setSlow(false);
+        }
+        if (!signed.ok) {
+          setPhase("idle");
+          report(false);
+          return signed;
         }
         setPhase("locking");
         const submitStarted = performance.now();
-        const res = await submitElysiumStake(prep.intentId, sigs);
+        const res = await submitElysiumStake(signed.prep.intentId, signed.sigs);
         t.submit = performance.now() - submitStarted;
         setPhase(res.ok ? "done" : "idle");
         report(res.ok);
@@ -183,5 +207,5 @@ export function useStake() {
 
   const walletReady = status === "ready";
   const blocker = status === "signed_out" ? null : walletBlocker(status, address, connectedAddress);
-  return { stake, warm, phase, walletReady, blocker, reconnect };
+  return { stake, warm, phase, slow, walletReady, blocker, reconnect };
 }
