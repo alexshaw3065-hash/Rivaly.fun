@@ -19,7 +19,6 @@ import { StreakTracker } from "./streak-tracker";
 import { useCurrentUser } from "./current-user-provider";
 import { useSearchOverlayOpen, openSearchOverlay } from "@/lib/search-overlay-store";
 import { openArenaComposer } from "@/lib/arena/composer-store";
-import { openAuthModal } from "@/lib/auth-modal-store";
 import { ArenaComposerHost } from "./arena/arena-composer-host";
 import { useEffect } from "react";
 import { useLinkStatus } from "next/link";
@@ -168,11 +167,12 @@ export function Nav({ children }: { children: ReactNode }) {
           (join / throw down) is the one thing to press and the "+" would
           only sit on top of it. */}
       {/* On the Arena the same button posts a take — one primary action per
-          screen (arena-feed.tsx listens for the event). */}
-      {pathname === "/arena" && (
+          screen (arena-feed.tsx listens for the event). Signed out, the
+          page's own Sign in button is that action. */}
+      {pathname === "/arena" && currentUser && (
         <button
           type="button"
-          onClick={() => (currentUser ? openArenaComposer() : openAuthModal({ next: "/arena" }))}
+          onClick={() => openArenaComposer()}
           aria-label="Post a take"
           className="arena-fab fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-5 z-[35] flex h-14 w-14 items-center justify-center rounded-full bg-yes text-white shadow-fab transition-transform duration-100 ease-out active:scale-[0.94] md:hidden"
         >
