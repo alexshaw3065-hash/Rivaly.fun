@@ -36,7 +36,7 @@ export function AppPreloader() {
 
     const warm = () => {
       router.prefetch("/rooms/create");
-      router.prefetch("/");
+      router.prefetch("/home");
       void preloadMatches().catch(() => undefined);
     };
     const w = window as Window & {

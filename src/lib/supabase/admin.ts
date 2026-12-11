@@ -4,7 +4,7 @@ import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 // Every other table/query in this app goes through RLS via the anon key —
 // that's been a deliberate, hard-held line since the very first migration.
 //
-// There are exactly three intentional exceptions:
+// There are only a few intentional exceptions:
 //
 //   1. The Dynamic login bridge (src/app/auth/dynamic-actions.ts) has to
 //      create/look up auth.users rows before a session exists at all.
@@ -21,6 +21,8 @@ import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 //   4. The photo clean-up (src/app/api/cron/expire-photos) marks 60-day-old
 //      photo messages and Arena posts expired after deleting their files
 //      from Cloudinary. Neither table has an update policy for clients.
+//   5. The testers list (src/app/api/testers) saves an email for someone with
+//      no account, through join_testers(). Clients can't read or write it.
 //
 // Never import this from anywhere else, and never let it anywhere near a
 // client component — it bypasses every RLS policy in the database.

@@ -44,6 +44,8 @@ const nextConfig: NextConfig = {
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), browsing-topics=()" },
         ],
       },
+      // The landing page's pictures, clips and fonts: kept a week by browsers, so a second visit loads nothing.
+      { source: "/landing/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=2592000" }] },
       ...["/wallet", "/faucet", "/notifications", "/wishlist", "/rooms/create", "/login", "/signup", "/invite", "/kit", "/auth/:path*", "/admin/:path*"].map((source) => ({
         source,
         headers: noindex,

@@ -45,7 +45,7 @@ export default function PageError({ error, reset }: { error: Error & { digest?: 
           Try again
         </button>
         <Link
-          href="/"
+          href="/home"
           className="inline-flex h-11 items-center rounded-control px-5 text-body font-medium text-foreground edge-strong transition-transform duration-100 ease-out active:scale-[0.97]"
         >
           Home

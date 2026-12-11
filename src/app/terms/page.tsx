@@ -298,6 +298,21 @@ export default function TermsPage() {
           </a>
           . Rivaly is not affiliated with, sponsored or endorsed by any club, league, player or governing body.
         </p>
+        <p>
+          The player photos on our home page are by Ludovic P&eacute;ron (<a href="https://creativecommons.org/licenses/by-sa/3.0" target="_blank" rel="license noopener noreferrer">
+            CC BY-SA 3.0
+          </a>
+          ), Bryan Berlin and Tilly antoine (<a href="https://creativecommons.org/licenses/by-sa/4.0" target="_blank" rel="license noopener noreferrer">
+            CC BY-SA 4.0
+          </a>
+          ), Jahrenvisuals (<a href="https://creativecommons.org/licenses/by/4.0" target="_blank" rel="license noopener noreferrer">
+            CC BY 4.0
+          </a>
+          ) and All-Pro Reels (<a href="https://creativecommons.org/licenses/by-sa/2.0" target="_blank" rel="license noopener noreferrer">
+            CC BY-SA 2.0
+          </a>
+          ), from Wikimedia Commons, cropped and recoloured. The players shown have no connection with Rivaly.
+        </p>
       </DocSection>
 
       <DocSection id="third-parties" n={n("third-parties")} title="Services we rely on">

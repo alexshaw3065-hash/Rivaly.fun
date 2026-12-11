@@ -48,7 +48,7 @@ import { joinOnline } from "@/lib/online-presence";
 // the Colosseum: where rivals meet in front of a crowd.
 type TabKey = "home" | "search" | "rooms" | "arena" | "me";
 const baseTabs: { key: TabKey; href: string; label: string }[] = [
-  { key: "home", href: "/", label: "Home" },
+  { key: "home", href: "/home", label: "Home" },
   { key: "search", href: "/search", label: "Search" },
   { key: "rooms", href: "/rooms", label: "Rooms" },
   { key: "arena", href: "/arena", label: "Arena" },
@@ -57,7 +57,7 @@ const baseTabs: { key: TabKey; href: string; label: string }[] = [
 function isActive(key: TabKey, href: string, pathname: string, searchOpen: boolean): boolean {
   if (key === "search") return searchOpen || pathname === "/search";
   if (searchOpen) return false;
-  if (key === "home") return pathname === "/";
+  if (key === "home") return pathname === "/home";
   if (key === "rooms") return pathname === "/rooms" || (pathname.startsWith("/rooms/") && pathname !== "/rooms/create");
   return pathname === href || pathname.startsWith(`${href}/`);
 }
@@ -132,7 +132,7 @@ export function Nav({ children }: { children: ReactNode }) {
         style={{ paddingTop: "env(safe-area-inset-top)" }}
       >
         <div className="flex items-center gap-3 py-3 pl-6 pr-4">
-          <Link href="/" className="shrink-0">
+          <Link href="/home" className="shrink-0">
             <RivalyWordmark height={30} />
           </Link>
           <div className="ml-auto flex shrink-0 items-center gap-2">

@@ -9,7 +9,7 @@ export default function NotFound() {
       <p className="mt-2 text-body text-secondary">This page doesn&rsquo;t exist, or the room was removed.</p>
       <div className="mt-6 flex gap-2">
         <Link
-          href="/"
+          href="/home"
           className="inline-flex min-h-11 items-center rounded-control bg-yes px-5 text-body font-semibold text-white transition-transform duration-150 ease-out active:scale-[0.97]"
         >
           Back to matches

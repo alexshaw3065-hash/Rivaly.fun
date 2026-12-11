@@ -64,7 +64,7 @@ export function RoomStage({
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
     e.preventDefault();
     if (hasInAppHistory() && window.history.length > 1) router.back();
-    else router.push("/");
+    else router.push("/home");
   }
   const home = teamIdentity(match.homeTeam);
   const away = teamIdentity(match.awayTeam);
@@ -161,7 +161,7 @@ export function RoomStage({
         {/* Top bar, over the roof: back + league, then kick-off status, watchlist, share */}
         <div className="flex items-center gap-2">
           <Link
-            href="/"
+            href="/home"
             onClick={goBack}
             aria-label="Back"
             className="flex h-9 shrink-0 items-center gap-1 rounded-full bg-black/70 ring-1 ring-white/20 backdrop-blur-sm pl-2 pr-3 text-white transition-transform duration-100 active:scale-90"

@@ -50,6 +50,7 @@ export const config = {
     // Not for static files, the crawler files (robots.txt, sitemap.xml,
     // manifest, the IndexNow key) or Telegram's webhook — nobody's signed in
     // to those, so the session refresh would be wasted work on every call.
-    "/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|manifest.webmanifest|api/telegram|.*\\.(?:svg|png|jpg|jpeg|gif|webp|txt)$).*)",
+    // The landing page ("/" and its files) has no session either.
+    "/((?!$|landing/|_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|manifest.webmanifest|api/telegram|.*\\.(?:svg|png|jpg|jpeg|gif|webp|txt)$).*)",
   ],
 };

@@ -7,6 +7,9 @@
 // redirect.
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.rivaly.fun").replace(/\/+$/, "");
 
+// The landing page is at "/" (app/route.ts); the app's own home screen is here.
+export const APP_HOME = "/home";
+
 export function siteUrl(path: string): string {
   return `${SITE_URL}${path.startsWith("/") ? path : `/${path}`}`;
 }

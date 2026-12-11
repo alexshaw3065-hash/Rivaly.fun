@@ -45,5 +45,5 @@ export async function adminLogin(_: { error: string | null }, form: FormData): P
 
 export async function adminLogout(): Promise<void> {
   (await cookies()).set(ADMIN_COOKIE, "", { ...cookieOptions, maxAge: 0 });
-  redirect("/");
+  redirect("/home");
 }

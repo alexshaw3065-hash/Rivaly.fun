@@ -8,7 +8,9 @@ export default function manifest(): MetadataRoute.Manifest {
     name: SITE_NAME,
     short_name: SITE_NAME,
     description: SITE_DESCRIPTION,
-    start_url: "/",
+    // The same installed app as before the landing page took over "/" (the id used to default to the start URL).
+    id: "/",
+    start_url: "/home",
     display: "standalone",
     background_color: "#0a0a0a",
     theme_color: "#0a0a0a",

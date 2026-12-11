@@ -134,7 +134,7 @@ export function AdminSidebar({ name, role }: { name: string; role: string }) {
           <span>
             {name} · <span className="text-foreground">{role}</span>
           </span>
-          <Link href="/" className="hover:text-foreground">
+          <Link href="/home" className="hover:text-foreground">
             Back to app
           </Link>
           <form action={adminLogout}>

@@ -19,7 +19,7 @@ interface AuthModalState {
   openId: number;
 }
 
-let state: AuthModalState = { next: "/", error: null, openId: 0 };
+let state: AuthModalState = { next: "/home", error: null, openId: 0 };
 const listeners = new Set<() => void>();
 
 function emit() {
@@ -38,7 +38,7 @@ function getSnapshot() {
 // A single stable reference, not a fresh object literal per call — this is
 // what useSyncExternalStore's SSR path compares by identity, so returning a
 // new object each time trips its "cache the server snapshot" warning.
-const SERVER_SNAPSHOT: AuthModalState = { next: "/", error: null, openId: 0 };
+const SERVER_SNAPSHOT: AuthModalState = { next: "/home", error: null, openId: 0 };
 
 function getServerSnapshot(): AuthModalState {
   return SERVER_SNAPSHOT;
@@ -49,8 +49,8 @@ export function useAuthModalState(): AuthModalState {
 }
 
 export function openAuthModal(opts?: { next?: string; error?: string | null }) {
-  state = { next: opts?.next ?? "/", error: opts?.error ?? null, openId: state.openId + 1 };
-  track("auth_modal_opened", { next: (opts?.next ?? "/").split("?")[0].slice(0, 60) });
+  state = { next: opts?.next ?? "/home", error: opts?.error ?? null, openId: state.openId + 1 };
+  track("auth_modal_opened", { next: (opts?.next ?? "/home").split("?")[0].slice(0, 60) });
   emit();
 }
 

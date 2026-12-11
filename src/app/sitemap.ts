@@ -12,7 +12,8 @@ const LIMIT = 5000;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const fixed: MetadataRoute.Sitemap = [
-    { url: siteUrl("/"), changeFrequency: "hourly", priority: 1 },
+    { url: siteUrl("/"), changeFrequency: "weekly", priority: 1 },
+    { url: siteUrl("/home"), changeFrequency: "hourly", priority: 0.9 },
     { url: siteUrl("/docs"), changeFrequency: "monthly", priority: 0.9 },
     { url: siteUrl("/about"), changeFrequency: "monthly", priority: 0.9 },
     { url: siteUrl("/rooms"), changeFrequency: "hourly", priority: 0.8 },

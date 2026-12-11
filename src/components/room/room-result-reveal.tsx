@@ -244,7 +244,7 @@ function Missed({ outcome, pool, winningCents, onClose }: { outcome: "yes" | "no
         Every $10 on {outcome.toUpperCase()} came back as <span className="font-semibold tabular-nums text-foreground">{formatMoney(tenBecame)}</span>.
       </p>
       <div className="mt-6 flex gap-2">
-        <ButtonLink href="/" onClick={onClose} variant="primary" size="lg" className="flex-1">
+        <ButtonLink href="/home" onClick={onClose} variant="primary" size="lg" className="flex-1">
           Find the next room
         </ButtonLink>
         <Button variant="secondary" size="lg" onClick={onClose}>

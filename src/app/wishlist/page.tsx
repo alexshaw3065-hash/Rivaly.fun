@@ -85,7 +85,7 @@ export default function WishlistPage() {
             title="Nothing saved yet"
             body="Tap the bookmark on any room, match, or search topic to add it here."
             action={
-              <ButtonLink href="/" variant="secondary" size="md">
+              <ButtonLink href="/home" variant="secondary" size="md">
                 Browse rooms →
               </ButtonLink>
             }

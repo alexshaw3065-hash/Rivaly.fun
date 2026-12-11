@@ -20,7 +20,7 @@ export default function LoginPage() {
   const searchParams = useSearchParams();
 
   useEffect(() => {
-    const next = searchParams.get("next") ?? "/";
+    const next = searchParams.get("next") ?? "/home";
     const error = searchParams.get("error");
     openAuthModal({ next, error });
     router.replace(next);

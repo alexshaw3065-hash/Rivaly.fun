@@ -51,7 +51,7 @@ export function HowItWorksHost() {
 
   // First visit to Home, signed out: open once, just after the page settles.
   useEffect(() => {
-    if (pathname !== "/" || me || howItWorksSeen()) return;
+    if (pathname !== "/home" || me || howItWorksSeen()) return;
     const t = window.setTimeout(() => openHowItWorks("first_visit"), 900);
     return () => window.clearTimeout(t);
   }, [pathname, me]);

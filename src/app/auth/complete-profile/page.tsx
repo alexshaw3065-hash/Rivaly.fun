@@ -15,7 +15,7 @@ const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
 export default function CompleteProfilePage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const next = searchParams.get("next") ?? "/";
+  const next = searchParams.get("next") ?? "/home";
 
   const [username, setUsername] = useState("");
   const [touched, setTouched] = useState(false);

@@ -38,7 +38,7 @@ export function useSignOut() {
     const accessToken = data.session?.access_token ?? null;
     await supabase.auth.signOut({ scope: "local" });
 
-    router.replace("/");
+    router.replace("/home");
     router.refresh();
     setSigningOut(false);
 
