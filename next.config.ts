@@ -52,6 +52,11 @@ const nextConfig: NextConfig = {
       })),
     ];
   },
+  // One project, two addresses: rivaly.fun opens on the landing page, and the
+  // app's own address (app.rivaly.fun) goes straight to the app's home.
+  async redirects() {
+    return [{ source: "/", has: [{ type: "host", value: "app.rivaly.fun" }], destination: "/home", permanent: false }];
+  },
   images: {
     remotePatterns: [{ protocol: "https", hostname: "res.cloudinary.com" }],
   },
