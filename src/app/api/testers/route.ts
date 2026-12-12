@@ -3,11 +3,11 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 // The landing page's testers list (testnet only). The database does the
 // counting (join_testers, supabase/migrations/20261211150000_testers.sql):
-// the first 20 Telegram usernames get in, then it answers "full"; people
+// the first 12 Telegram usernames get in, then it answers "full"; people
 // are added to the group by hand. The private group's
 // link (TESTERS_GROUP_URL) only ever goes to someone who got in.
 
-const PLACES = 20;
+const PLACES = 12;
 // Telegram's rule: 5 to 32 letters, numbers or underscores, starting with a letter.
 const USERNAME = /^[a-z][a-z0-9_]{4,31}$/;
 

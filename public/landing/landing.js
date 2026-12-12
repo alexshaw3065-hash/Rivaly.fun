@@ -477,6 +477,25 @@ const near = (el, fn) => new IntersectionObserver((es, io) => es.forEach(e => { 
   near(sec, () => fetch('/api/testers').then(r => r.json()).then(r => { if (r.open === false && !sec.classList.contains('in')) closed(); }).catch(() => {}));
 })();
 
+/* ── Open app, warmed. After the first scroll, once the page is quiet, the app's files are fetched into the browser's
+   cache one at a time at low priority: Home's own (read from /home) and the sign-in and wallet kit (listed by the build in
+   meta[name=rivaly-app-files]). Tapping Open app then only waits for the page itself. Never on Save-Data or 2G. ── */
+(() => {
+  const go = document.querySelector('a[data-go]'), net = navigator.connection;
+  if (!go || net && (net.saveData || /2g/.test(net.effectiveType || ''))) return;
+  const app = new URL(go.href).origin;
+  const get = url => fetch(url, { mode: 'no-cors', credentials: 'include', priority: 'low' }).catch(() => {});
+  let started = false;
+  const warm = () => { if (started) return; started = true;
+    (window.requestIdleCallback || (f => setTimeout(f, 1500)))(async () => {
+      const files = new Set((document.querySelector('meta[name="rivaly-app-files"]')?.content || '').split(',').filter(Boolean));
+      try { for (const m of (await (await fetch('/home', { priority: 'low' })).text()).matchAll(/static\/(?:chunks|css|media)\/[\w.~\/-]+?\.(?:js|css|woff2)/g)) files.add(m[0]); } catch { /* only the kit, then */ }
+      for (const f of files) await get(`${app}/_next/${f}`);
+    }, { timeout: 4000 });
+  };
+  if (scrollY > 0) warm(); else addEventListener('scroll', warm, { once: true, passive: true });
+})();
+
 /* ── 7 · One answer at a time. Without this script the browser does the same thing, just without the motion.
    The question you tap stays under your thumb even when an answer above it closes. ── */
 (() => {

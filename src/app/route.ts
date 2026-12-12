@@ -19,6 +19,20 @@ import { TWITTER_BASE } from "@/lib/seo";
 export const dynamic = "force-static";
 
 const file = (...path: string[]) => readFileSync(join(process.cwd(), ...path), "utf8");
+// The files the app's sign-in and wallet kit is built into (about 1.5 MB, its
+// biggest download), read from the build so the landing page can fetch them
+// into the browser's cache ahead of "Open app" (landing.js, "Open app, warmed").
+// Not there in development, where nothing is warmed.
+function appFiles(): string {
+  try {
+    const manifest = JSON.parse(file(".next", "react-loadable-manifest.json")) as Record<string, { files?: string[] }>;
+    const kit = Object.entries(manifest).find(([k]) => /dynamic-provider\.tsx -> \.\/dynamic-runtime$/.test(k));
+    return (kit?.[1].files ?? []).filter((f) => /^static\/[\w./~-]+$/.test(f)).join(",");
+  } catch {
+    return "";
+  }
+}
+
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
 export function GET() {
@@ -57,6 +71,7 @@ ${owner.join("\n")}
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
+<meta name="rivaly-app-files" content="${appFiles()}">
 <link rel="preload" href="/landing/fonts/mona-sans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/landing/fonts/caveat-brush.woff2" as="font" type="font/woff2" crossorigin>
 <style>${css}</style>
