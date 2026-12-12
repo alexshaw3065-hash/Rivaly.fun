@@ -468,7 +468,7 @@ const near = (el, fn) => new IntersectionObserver((es, io) => es.forEach(e => { 
     if (res.status !== 'in') { say(res.status === 'slow' ? 'Too many sign-ups from this network today. Try again tomorrow.' : res.status === 'email' ? 'That email doesn’t look right. Check it and try again.' : 'That didn’t go through. Check your connection and try again.'); return; }
     window.rvl?.('tester_joined');
     dealt = true; sec.classList.add('in'); form.hidden = true; done.hidden = false;
-    const p = document.createElement('p'); p.textContent = 'We’ll email you the link to the testers’ group.';
+    const p = document.createElement('p'); p.textContent = 'You’ll be added to the testers’ group shortly.';
     done.replaceChildren(res.group ? link(res.group, 'Open the testers’ group') : p); done.focus({ preventScroll: true });
     if (ready && !calm) run(DEAL, N - 1, 30); else frame(N - 1); });
   near(sec, () => fetch('/api/testers').then(r => r.json()).then(r => { if (r.open === false && !sec.classList.contains('in')) closed(); }).catch(() => {}));
