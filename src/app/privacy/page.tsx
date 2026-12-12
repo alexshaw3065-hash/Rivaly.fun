@@ -92,8 +92,8 @@ export default function PrivacyPage() {
           is linked to your account once you sign in.
         </p>
         <p>
-          <strong>When you sign up to test Rivaly:</strong> the email address you enter on our home page. We use it only to add you to the
-          testers&rsquo; group and reach you about testing, and we delete it when testing ends or when you ask.
+          <strong>When you sign up to test Rivaly:</strong> the Telegram username you enter on our home page. We use it only to add you to the
+          testers&rsquo; group and message you about testing, and we delete it when testing ends or when you ask.
         </p>
         <p>
           <strong>When you contact us:</strong> what you send us and our replies.
@@ -274,7 +274,7 @@ export default function PrivacyPage() {
         <p>
           When this policy changes, we&rsquo;ll update the date at the top, and tell you in the app before material changes take effect.
         </p>
-        <p className="text-caption text-tertiary">{effective}: added what we keep when you sign up as a tester.</p>
+        <p className="text-caption text-tertiary">{effective}: testers now sign up with a Telegram username, not an email.</p>
       </DocSection>
 
       <DocSection id="contact" n={n("contact")} title="Contact">

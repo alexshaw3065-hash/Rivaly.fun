@@ -3,11 +3,13 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 // The landing page's testers list (testnet only). The database does the
 // counting (join_testers, supabase/migrations/20261211150000_testers.sql):
-// the first 20 emails get in, then it answers "full". The private group's
+// the first 20 Telegram usernames get in, then it answers "full"; people
+// are added to the group by hand. The private group's
 // link (TESTERS_GROUP_URL) only ever goes to someone who got in.
 
 const PLACES = 20;
-const EMAIL = /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/;
+// Telegram's rule: 5 to 32 letters, numbers or underscores, starting with a letter.
+const USERNAME = /^[a-z][a-z0-9_]{4,31}$/;
 
 /** Whether there's still a place, so a full list says so before anyone types. */
 export async function GET() {
@@ -27,21 +29,22 @@ export async function POST(request: Request) {
   const origin = request.headers.get("origin");
   if (origin && origin.split("//")[1] !== request.headers.get("host")) return Response.json({ status: "error" }, { status: 403 });
 
-  let body: { email?: unknown; website?: unknown };
+  let body: { telegram?: unknown; website?: unknown };
   try {
     body = request.headers.get("content-type")?.includes("json") ? await request.json() : Object.fromEntries(await request.formData());
   } catch {
-    return Response.json({ status: "email" }, { status: 400 });
+    return Response.json({ status: "username" }, { status: 400 });
   }
   // A field people never see: only a bot fills it in.
   if (body.website) return Response.json({ status: "error" }, { status: 400 });
-  const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
-  if (email.length > 254 || !EMAIL.test(email)) return Response.json({ status: "email" }, { status: 400 });
+  // Stored without the @ and in lower case (Telegram usernames ignore case); an @ or a t.me link is fine.
+  const telegram = typeof body.telegram === "string" ? body.telegram.trim().replace(/^(https?:\/\/)?(t|telegram)\.me\//i, "").replace(/^@/, "").toLowerCase() : "";
+  if (!USERNAME.test(telegram)) return Response.json({ status: "username" }, { status: 400 });
 
   const ip = (request.headers.get("x-forwarded-for") ?? "").split(",")[0].trim();
   const ipHash = ip ? createHash("sha256").update(`testers:${ip}:${process.env.ADMIN_SESSION_SECRET ?? process.env.SUPABASE_SERVICE_ROLE_KEY}`).digest("hex").slice(0, 32) : null;
   try {
-    const { data, error } = await createAdminClient().rpc("join_testers", { p_email: email, p_ip_hash: ipHash });
+    const { data, error } = await createAdminClient().rpc("join_testers", { p_telegram: telegram, p_ip_hash: ipHash });
     if (error) throw error;
     const group = process.env.TESTERS_GROUP_URL?.trim();
     return Response.json(data === "in" && group ? { status: data, group } : { status: data });

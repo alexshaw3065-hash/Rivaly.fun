@@ -434,7 +434,7 @@ const near = (el, fn) => new IntersectionObserver((es, io) => es.forEach(e => { 
 })();
 
 /* ── 6 · The tickets are dealt once when the stack comes into view; typing prints on the top one; joining tears its
-   stub. /api/testers saves the email, counts the places and closes the list at twenty. ── */
+   stub. /api/testers saves the Telegram username, counts the places and closes the list at twenty. ── */
 (() => {
   const sec = document.getElementById('testers'), tix = sec.querySelector('.tix'), play = tix.querySelector('.tix-play'), A = tix.querySelector('.tix-a'), B = tix.querySelector('.tix-b');
   const body = tix.querySelector('.body'), stub = tix.querySelector('.stub'), mail = tix.querySelector('.mail');
@@ -452,20 +452,23 @@ const near = (el, fn) => new IntersectionObserver((es, io) => es.forEach(e => { 
   near(tix, () => { const im = new Image(); im.src = '/landing/fees/tix.webp'; im.decode().then(() => { play.style.backgroundImage = `url(${im.src})`; ready = true; if (calm || tix.getBoundingClientRect().top < innerHeight) return;
     dealt = false; frame(0);
     new IntersectionObserver((es, io) => es.forEach(e => { if (!e.isIntersecting) return; io.disconnect(); if (!dealt) { dealt = true; run(0, DEAL - 1, 30); } }), { threshold: .45 }).observe(tix); }, () => {}); });
-  input.addEventListener('input', () => { const v = input.value.trim(); mail.textContent = v || 'your email'; mail.classList.toggle('on', !!v); mail.style.setProperty('--fs', v ? Math.max(2.7, Math.min(4.3, 74 / v.length)) : 4.3); if (err.textContent && input.checkValidity()) { err.textContent = ''; input.removeAttribute('aria-invalid'); } });
+  // A Telegram username: 5 to 32 letters, numbers or underscores, starting with a letter. An @ or a t.me link is fine.
+  const handle = () => input.value.trim().replace(/^(https?:\/\/)?(t|telegram)\.me\//i, '').replace(/^@/, '');
+  const valid = () => /^[a-z][a-z0-9_]{4,31}$/i.test(handle());
+  input.addEventListener('input', () => { const v = handle(); mail.textContent = '@' + (v || 'username'); mail.classList.toggle('on', !!v); mail.style.setProperty('--fs', v ? Math.max(2.7, Math.min(4.3, 74 / (v.length + 1))) : 4.3); if (err.textContent && valid()) { err.textContent = ''; input.removeAttribute('aria-invalid'); } });
   const btn = form.querySelector('button'), sub = sec.querySelector('.join-sub');
   const say = t => { err.textContent = t; };
   const link = (href, text) => { const a = document.createElement('a'); a.href = href; a.target = '_blank'; a.rel = 'noopener'; a.textContent = text; return a; };
   const closed = () => { form.hidden = true; done.hidden = false; sub.textContent = 'All 20 places are taken.'; done.replaceChildren(link('https://t.me/Rivaly_fun', 'Join us on Telegram')); };
   let busy = false;
   form.addEventListener('submit', async e => { e.preventDefault(); if (busy) return;
-    if (!input.checkValidity()) { say(input.value.trim() ? 'That email doesn’t look right. Check it and try again.' : 'Add your email first.'); input.setAttribute('aria-invalid', 'true'); input.focus(); return; }
+    if (!valid()) { say(handle() ? 'That doesn’t look like a Telegram username. It’s 5 to 32 letters, numbers or underscores.' : 'Add your Telegram username first.'); input.setAttribute('aria-invalid', 'true'); input.focus(); return; }
     busy = true; say(''); btn.textContent = 'Joining'; btn.setAttribute('aria-disabled', 'true');
     let res = {};
-    try { res = await (await fetch('/api/testers', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: input.value.trim(), website: form.elements.website.value }) })).json(); } catch { /* offline: the message below */ }
+    try { res = await (await fetch('/api/testers', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ telegram: handle(), website: form.elements.website.value }) })).json(); } catch { /* offline: the message below */ }
     busy = false; btn.textContent = 'Join'; btn.removeAttribute('aria-disabled');
     if (res.status === 'full') { closed(); done.focus({ preventScroll: true }); return; }
-    if (res.status !== 'in') { say(res.status === 'slow' ? 'Too many sign-ups from this network today. Try again tomorrow.' : res.status === 'email' ? 'That email doesn’t look right. Check it and try again.' : 'That didn’t go through. Check your connection and try again.'); return; }
+    if (res.status !== 'in') { say(res.status === 'slow' ? 'Too many sign-ups from this network today. Try again tomorrow.' : res.status === 'username' ? 'That doesn’t look like a Telegram username. It’s 5 to 32 letters, numbers or underscores.' : 'That didn’t go through. Check your connection and try again.'); return; }
     window.rvl?.('tester_joined');
     dealt = true; sec.classList.add('in'); form.hidden = true; done.hidden = false;
     const p = document.createElement('p'); p.textContent = 'You’ll be added to the testers’ group shortly.';

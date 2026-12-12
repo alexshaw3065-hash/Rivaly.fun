@@ -211,18 +211,18 @@
 <div class="gap"><i class="hl" aria-hidden="true"></i></div>
 <!-- ── 6 · Testers. Only while Rivaly is on testnet: take this whole section out when real money goes live. Twenty
      tickets because there are twenty places (a real limit, so the form must close itself at twenty). The top one is
-     the visitor's: their email prints on it as they type, and its stub tears off when they join. ── -->
+     the visitor's: their Telegram username prints on it as they type, and its stub tears off when they join. ── -->
 <div class="joinwrap"><section class="join" id="testers" aria-labelledby="join-h">
   <h2 id="join-h">Help us test Rivaly and get rewarded</h2>
   <p class="join-sub">The first 20 to sign up get in.</p>
   <div class="tix" aria-hidden="true">
     <div class="tix-play"></div><img class="tix-a" loading="lazy" decoding="async" src="/landing/fees/tix_end.webp" width="1000" height="840" alt=""><img class="tix-b" loading="lazy" decoding="async" src="/landing/fees/tix_torn.webp" width="1000" height="840" alt="">
-    <div class="face body"><b>Tester</b><span class="mail">your email</span><i class="brush">You’re in!</i></div>
+    <div class="face body"><b>Tester</b><span class="mail">@username</span><i class="brush">You’re in!</i></div>
     <div class="face stub"><svg viewBox="0 0 120 120"><path d="M47.5 94.29L47.5 7.71A1.5 1.5 0 0 0 45.54 6.28A47 47 0 0 0 45.54 95.72A1.5 1.5 0 0 0 47.5 94.29Z"/><path d="M72.5 112.29L72.5 25.71A1.5 1.5 0 0 1 74.46 24.28A47 47 0 0 1 74.46 113.72A1.5 1.5 0 0 1 72.5 112.29Z"/><circle cx="60" cy="60" r="7.5"/></svg></div>
   </div>
   <form class="join-form" action="/api/testers" method="post" novalidate>
-    <label class="sr" for="join-mail">Your email</label>
-    <input id="join-mail" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="Your email" aria-describedby="join-err" required>
+    <label class="sr" for="join-mail">Your Telegram username</label>
+    <input id="join-mail" name="telegram" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" maxlength="64" placeholder="Your Telegram username" aria-describedby="join-err" required>
     <input class="sr" name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
     <button type="submit">Join</button>
     <p class="join-err" id="join-err" role="alert"></p>
