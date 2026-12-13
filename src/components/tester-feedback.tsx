@@ -4,23 +4,15 @@ import { useState } from "react";
 import { Button, Card, Chip, EmptyState } from "@/components/ui";
 import { openAuthModal } from "@/lib/auth-modal-store";
 import { haptic } from "@/lib/haptics";
-import { QUESTIONS, TEXT_MAX, visible, type Answers } from "@/lib/tester-feedback";
-import { submitTesterFeedback } from "@/app/feedback/[code]/actions";
+import { QUESTIONS, TELEGRAM_USERNAME, TEXT_MAX, telegramHandle, visible, type Answers } from "@/lib/tester-feedback";
+import { submitTesterFeedback } from "@/app/feedback/actions";
 
-// A tester's feedback form (page: app/feedback/[code]). Tap questions first in
-// each group, typed answers optional. Signed out, it asks them to sign in with
-// the account they tested with, which is where the reward goes.
-export function TesterFeedback({
-  code,
-  telegram,
-  done,
-  account,
-}: {
-  code: string;
-  telegram: string;
-  done: boolean;
-  account: { username: string; hasWallet: boolean } | null;
-}) {
+// The testers' feedback form (page: app/feedback, one link for everyone). Their
+// Telegram username first (rewards only go to people in the testers' group),
+// then tap questions and optional typed answers. Signed out, it asks them to
+// sign in with the account they tested with, which is where a reward goes.
+export function TesterFeedback({ done, account }: { done: boolean; account: { username: string; hasWallet: boolean } | null }) {
+  const [telegram, setTelegram] = useState("");
   const [answers, setAnswers] = useState<Answers>({});
   const [phase, setPhase] = useState<"form" | "sending" | "sent">(done ? "sent" : "form");
   const [error, setError] = useState<string | null>(null);
@@ -30,7 +22,7 @@ export function TesterFeedback({
       <EmptyState
         className="py-20"
         title="Thanks, we have your answers"
-        body="We read every one. We'll be in touch on Telegram about rewards."
+        body="We read every one. If you’re in our testers’ group, we’ll be in touch on Telegram about rewards."
       />
     );
   }
@@ -48,13 +40,18 @@ export function TesterFeedback({
   };
 
   const send = async () => {
+    if (!TELEGRAM_USERNAME.test(telegramHandle(telegram))) {
+      setError(telegram.trim() ? "That doesn’t look like a Telegram username. It’s 5 to 32 letters, numbers or underscores." : "Add your Telegram username first.");
+      document.getElementById("q-telegram")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
     if (missing.length) {
       setError("Answer the tap questions first.");
       document.getElementById(`q-${missing[0].id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
     setPhase("sending");
-    const r = await submitTesterFeedback(code, answers).catch(() => ({ ok: false as const, error: "Couldn't save your answers. Try again in a moment." }));
+    const r = await submitTesterFeedback(telegram, answers).catch(() => ({ ok: false as const, error: "Couldn’t save your answers. Try again in a moment." }));
     if (r.ok) {
       haptic("success");
       setPhase("sent");
@@ -69,17 +66,16 @@ export function TesterFeedback({
 
   return (
     <div>
-      <p className="text-label text-secondary">For @{telegram}</p>
-      <h1 className="mt-1 text-title-1 font-bold text-foreground">Tester feedback</h1>
+      <h1 className="text-title-1 font-bold text-foreground">Tester feedback</h1>
       <p className="mt-3 text-body-lg text-secondary">
-        About five minutes. Tell us what actually happened, including what went wrong. Your reward is the same whatever you say.
+        About five minutes. Tell us what actually happened, including what went wrong. Rewards are for testers in our Telegram group, and they’re the same whatever you say.
       </p>
 
       {!account ? (
         <Card className="mt-6">
           <p className="text-body font-semibold text-foreground">Sign in with the account you tested with</p>
           <p className="mt-1 text-body text-secondary">That’s the wallet your reward goes to.</p>
-          <Button className="mt-4" variant="primary" size="lg" full onClick={() => openAuthModal({ next: `/feedback/${code}` })}>
+          <Button className="mt-4" variant="primary" size="lg" full onClick={() => openAuthModal({ next: "/feedback" })}>
             Sign in
           </Button>
         </Card>
@@ -89,6 +85,27 @@ export function TesterFeedback({
             Answering as @{account.username}
             {account.hasWallet ? "" : ". Your wallet is still being set up; that’s fine, it’s saved with your account."}
           </p>
+
+          <div id="q-telegram" className="mt-8 scroll-mt-24">
+            <label htmlFor="telegram" className="text-body-lg font-semibold text-foreground">
+              Your Telegram username
+            </label>
+            <p className="mt-1 text-caption text-secondary">The one you use in the testers’ group. We check it before sending rewards.</p>
+            <input
+              id="telegram"
+              value={telegram}
+              onChange={(e) => {
+                setTelegram(e.target.value);
+                setError(null);
+              }}
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              maxLength={80}
+              placeholder="@username"
+              className="mt-3 h-12 w-full rounded-control border border-line-strong bg-background px-3 text-body-lg text-foreground transition-colors duration-150 placeholder:text-tertiary focus:border-yes focus:outline-none"
+            />
+          </div>
 
           <ol className="mt-8 flex flex-col gap-8">
             {shown.map((q, i) => (

@@ -94,8 +94,8 @@ export default function PrivacyPage() {
         <p>
           <strong>When you sign up to test Rivaly:</strong> the Telegram username you enter on our home page. We use it only to add you to the
           testers&rsquo; group and message you about testing, and we delete it when testing ends or when you ask. If you answer our testers&rsquo;
-          feedback questions, we keep your answers with your Rivaly account and wallet address, to improve Rivaly and to send testers&rsquo;
-          rewards.
+          feedback questions, we keep your answers and the Telegram username you give with your Rivaly account and wallet address, to improve
+          Rivaly and to send testers&rsquo; rewards.
         </p>
         <p>
           <strong>When you contact us:</strong> what you send us and our replies.

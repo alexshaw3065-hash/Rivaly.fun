@@ -83,10 +83,9 @@ export async function GET(request: Request, ctx: { params: Promise<{ name: strin
         rows = ((await admin.rpc("admin_acquisition", { p_days: 365 })).data ?? []) as Record<string, unknown>[];
         break;
       case "tester-feedback":
-        // One row per tester: their answers in columns, plus what they actually did.
-        rows = (((await admin.rpc("admin_tester_feedback")).data ?? []) as Record<string, unknown>[]).map(({ answers, code, ...r }) => {
+        // One row per answer: on the testers list or not, the answers in columns, and what they actually did.
+        rows = (((await admin.rpc("admin_tester_responses")).data ?? []) as Record<string, unknown>[]).map(({ answers, ...r }) => {
           const a = (answers ?? {}) as Record<string, string | string[]>;
-          void code;
           return { ...r, ...Object.fromEntries(QUESTIONS.map((q) => [q.id, Array.isArray(a[q.id]) ? (a[q.id] as string[]).join("; ") : (a[q.id] ?? "")])) };
         });
         break;

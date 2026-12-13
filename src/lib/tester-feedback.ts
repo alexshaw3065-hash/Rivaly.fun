@@ -1,5 +1,7 @@
-// The testers' feedback questions (founder, 2026-12-13). Each tester answers once,
-// from a private link (rivaly.fun/feedback/<code>, supabase tester_invites).
+// The testers' feedback questions (founder, 2026-12-13). One link for everyone,
+// rivaly.fun/feedback: anyone signed in can answer once and gives their Telegram
+// username. Only usernames in the testers' Telegram group get a reward, checked
+// by hand in Admin → Tester feedback (supabase tester_responses).
 //
 // Written to The Mom Test: ask what people did, never whether they like it or
 // what they would do. No "would you use it?", no "rate us", no question that
@@ -72,6 +74,12 @@ export const QUESTIONS: Question[] = [
 ];
 
 export const TEXT_MAX = 2000;
+
+/** A Telegram username as typed, a t.me link or with an @, made plain and lower case. */
+export function telegramHandle(raw: string): string {
+  return raw.trim().replace(/^(https?:\/\/)?(www\.)?(t|telegram)\.me\//i, "").replace(/^@/, "").replace(/\/.*$/, "").toLowerCase();
+}
+export const TELEGRAM_USERNAME = /^[a-z][a-z0-9_]{4,31}$/;
 
 export type Answers = Record<string, string | string[]>;
 

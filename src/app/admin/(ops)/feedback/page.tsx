@@ -1,25 +1,27 @@
 import Link from "next/link";
 import { requireAdmin } from "@/lib/admin/guard";
-import { displayName, rpc } from "@/lib/admin/data";
+import { db, displayName, rpc } from "@/lib/admin/data";
 import { PageHeader, Section, Empty, when, num } from "@/components/admin/ui";
 import { CopyButton } from "@/components/admin/admin-forms";
 import { QUESTIONS } from "@/lib/tester-feedback";
 import { siteUrl } from "@/lib/site";
 
-// Testers' feedback (founder, 2026-12-13). Every tester gets a private link,
-// made here the first time the page opens after they sign up; send each one
-// by hand on Telegram. Answers sit next to what the tester actually did on
+// Testers' feedback (founder, 2026-12-13): one link for everyone,
+// rivaly.fun/feedback. Anyone signed in can answer once and gives a Telegram
+// username; reward only usernames in the testers' group. Each answer says
+// whether its username is on the testers list and whether another account
+// gave the same one. Answers sit next to what the person actually did on
 // Rivaly, from the database: The Mom Test says trust behaviour over opinions.
 
 const CSV = "tester-feedback"; // a file download (admin/export/[name]), not a page
 
 interface Row {
   telegram: string;
-  code: string | null;
-  joined_at: string;
-  answered_at: string | null;
-  profile_id: string | null;
-  username: string | null;
+  on_list: boolean;
+  same_name: number;
+  answered_at: string;
+  profile_id: string;
+  username: string;
   display_name: string | null;
   wallet: string | null;
   answers: Record<string, string | string[]> | null;
@@ -32,45 +34,40 @@ interface Row {
 
 export default async function FeedbackPage() {
   await requireAdmin();
-  await rpc<number>("make_tester_invites");
-  const rows = await rpc<Row[]>("admin_tester_feedback");
-  const answered = rows.filter((r) => r.answered_at);
-  const waiting = rows.filter((r) => !r.answered_at);
+  const [answered, testers] = await Promise.all([
+    rpc<Row[]>("admin_tester_responses"),
+    db().from("testers").select("telegram").order("created_at").then((r) => ((r.data ?? []) as { telegram: string }[]).map((t) => t.telegram)),
+  ]);
+  const heard = new Set(answered.map((r) => r.telegram));
+  const waiting = testers.filter((t) => !heard.has(t));
+  const link = siteUrl("/feedback");
 
   return (
     <div className="max-w-4xl">
       <PageHeader
         title="Tester feedback"
-        subtitle={`${answered.length} of ${rows.length} testers have answered`}
+        subtitle={`${answered.length} answer${answered.length === 1 ? "" : "s"} · ${testers.length - waiting.length} of ${testers.length} testers`}
         actions={
-          <a href={`/admin/export/${CSV}`} download className="rounded-control px-3 py-1.5 text-label font-semibold text-foreground edge-strong">
-            Download CSV
-          </a>
+          <span className="flex items-center gap-2">
+            <CopyButton value={link} label="Copy form link" />
+            <a href={`/admin/export/${CSV}`} download className="rounded-control px-3 py-1.5 text-label font-semibold text-foreground edge-strong">
+              Download CSV
+            </a>
+          </span>
         }
       />
 
-      <Section title="Waiting for answers" hint="Send each tester their own link in a Telegram DM. A link works once, for that tester only.">
+      <Section title="Testers yet to answer" hint={`The form: ${link.replace(/^https:\/\/(www\.)?/, "")}`}>
         {waiting.length === 0 ? (
-          <Empty>Everyone has answered.</Empty>
+          <Empty>Every tester has answered.</Empty>
         ) : (
-          <ul className="divide-y divide-line">
-            {waiting.map((r) => {
-              const link = r.code ? siteUrl(`/feedback/${r.code}`) : null;
-              return (
-                <li key={r.telegram} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-                  <a href={`https://t.me/${r.telegram}`} target="_blank" rel="noreferrer" className="text-body font-semibold text-foreground">
-                    @{r.telegram}
-                  </a>
-                  {link && (
-                    <span className="flex items-center gap-2">
-                      <span className="hidden font-mono text-caption text-secondary sm:inline">{link.replace(/^https:\/\/(www\.)?/, "")}</span>
-                      <CopyButton value={link} label="Copy link" />
-                    </span>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+          <p className="flex flex-wrap gap-x-4 gap-y-1 text-body">
+            {waiting.map((t) => (
+              <a key={t} href={`https://t.me/${t}`} target="_blank" rel="noreferrer" className="text-foreground">
+                @{t}
+              </a>
+            ))}
+          </p>
         )}
       </Section>
 
@@ -80,11 +77,15 @@ export default async function FeedbackPage() {
         ) : (
           <div className="flex flex-col gap-6">
             {answered.map((r) => (
-              <article key={r.telegram} className="rounded-card bg-surface p-4 edge">
+              <article key={r.profile_id} className="rounded-card bg-surface p-4 edge">
+                <p className={`mb-2 text-caption font-semibold ${r.on_list && r.same_name === 1 ? "text-yes-ink" : "text-no-ink"}`}>
+                  {r.on_list ? "On the testers list" : "Not on the testers list, so no reward"}
+                  {r.same_name > 1 ? ` · ${r.same_name} accounts gave this username, check which is really them` : ""}
+                </p>
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <p className="text-body-lg font-semibold text-foreground">
                     @{r.telegram}
-                    {r.profile_id && r.username && (
+                    {r.username && (
                       <>
                         {" · "}
                         <Link href={`/admin/users/${r.profile_id}`} className="text-secondary underline">
