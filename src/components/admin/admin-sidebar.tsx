@@ -20,6 +20,7 @@ const NAV: { group: string; items: Item[] }[] = [
     { label: "Risk & flags", href: "/admin/users?filter=flagged" },
     { label: "Reported", href: "/admin/users?filter=reported" },
     { label: "Suspended", href: "/admin/users?filter=suspended" },
+    { label: "Tester feedback", href: "/admin/feedback" },
   ] },
   { group: "Rooms", items: [
     { label: "All rooms", href: "/admin/rooms" },

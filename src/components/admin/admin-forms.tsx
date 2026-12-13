@@ -463,3 +463,21 @@ export function MinGroupForm({ initial, action }: { initial: number; action: (n:
     </div>
   );
 }
+
+/** Copies a value (e.g. a tester's private feedback link) and says so for a moment. */
+export function CopyButton({ value, label = "Copy" }: { value: string; label?: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        void navigator.clipboard.writeText(value);
+        setDone(true);
+        setTimeout(() => setDone(false), 1500);
+      }}
+      className="rounded-control px-2.5 py-1 text-caption font-semibold text-foreground edge-strong transition-transform duration-100 active:scale-[0.97]"
+    >
+      {done ? "Copied" : label}
+    </button>
+  );
+}

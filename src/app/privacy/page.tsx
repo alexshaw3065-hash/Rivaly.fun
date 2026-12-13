@@ -93,7 +93,9 @@ export default function PrivacyPage() {
         </p>
         <p>
           <strong>When you sign up to test Rivaly:</strong> the Telegram username you enter on our home page. We use it only to add you to the
-          testers&rsquo; group and message you about testing, and we delete it when testing ends or when you ask.
+          testers&rsquo; group and message you about testing, and we delete it when testing ends or when you ask. If you answer our testers&rsquo;
+          feedback questions, we keep your answers with your Rivaly account and wallet address, to improve Rivaly and to send testers&rsquo;
+          rewards.
         </p>
         <p>
           <strong>When you contact us:</strong> what you send us and our replies.
@@ -274,7 +276,7 @@ export default function PrivacyPage() {
         <p>
           When this policy changes, we&rsquo;ll update the date at the top, and tell you in the app before material changes take effect.
         </p>
-        <p className="text-caption text-tertiary">{effective}: testers now sign up with a Telegram username, not an email.</p>
+        <p className="text-caption text-tertiary">{effective}: testers&rsquo; feedback answers are kept with their account and wallet address.</p>
       </DocSection>
 
       <DocSection id="contact" n={n("contact")} title="Contact">

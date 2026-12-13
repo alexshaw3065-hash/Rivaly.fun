@@ -4,6 +4,7 @@ import { recordAdminAction } from "@/lib/admin/audit";
 import { db } from "@/lib/admin/data";
 import { datasetById, paramsFrom } from "@/lib/data/datasets";
 import { toCsv } from "@/lib/data/format";
+import { QUESTIONS } from "@/lib/tester-feedback";
 
 // One-click CSV exports for admins: every Rivaly Data dataset (anonymised,
 // exactly what partners get) plus the internal tables operators need.
@@ -80,6 +81,14 @@ export async function GET(request: Request, ctx: { params: Promise<{ name: strin
         break;
       case "acquisition":
         rows = ((await admin.rpc("admin_acquisition", { p_days: 365 })).data ?? []) as Record<string, unknown>[];
+        break;
+      case "tester-feedback":
+        // One row per tester: their answers in columns, plus what they actually did.
+        rows = (((await admin.rpc("admin_tester_feedback")).data ?? []) as Record<string, unknown>[]).map(({ answers, code, ...r }) => {
+          const a = (answers ?? {}) as Record<string, string | string[]>;
+          void code;
+          return { ...r, ...Object.fromEntries(QUESTIONS.map((q) => [q.id, Array.isArray(a[q.id]) ? (a[q.id] as string[]).join("; ") : (a[q.id] ?? "")])) };
+        });
         break;
       default:
         notFound();
