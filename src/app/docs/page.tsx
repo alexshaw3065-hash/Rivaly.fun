@@ -66,6 +66,10 @@ const faqs: { q: string; a: string }[] = [
     a: "No. You sign in with your email and a wallet is created for you in the background. Balances are held in USDC, a dollar stablecoin, on the Elysium network — you never handle seed phrases or network fees to stake.",
   },
   {
+    q: "Who controls my money on Rivaly?",
+    a: "You do. Your Rivaly wallet's key is split in two: one piece stays on your device and Dynamic, the wallet company we use, holds the other, so neither can move your money alone. Rivaly holds no piece of your key. Money only moves when you slide to confirm a stake or a withdrawal.",
+  },
+  {
     q: "Is it real money?",
     a: "Not yet. Rivaly is in beta: balances are test USDC on the Elysium testnet while we prepare for launch, and new accounts start with $5 of test USDC to play with.",
   },
@@ -97,6 +101,7 @@ const steps: { title: string; body: string }[] = [
 const TOC = [
   { id: "room", label: "A room, start to finish" },
   { id: "money", label: "How the money works" },
+  { id: "custody", label: "Who controls your money" },
   { id: "fees", label: "Fees" },
   { id: "hosting", label: "Hosting" },
   { id: "trust", label: "Why you can trust the result" },
@@ -195,6 +200,22 @@ export default function DocsPage() {
           That&rsquo;s your $10 back plus $14.25. The fewer people who back your side, the bigger your share if you&rsquo;re right. If Arsenal
           had won, the YES side would have split the pool instead.
         </p>
+      </DocSection>
+
+      <DocSection id="custody" title="Who controls your money">
+        <p>
+          When you sign in, a Rivaly wallet is made for you on the Elysium network by Dynamic, the wallet company we use. Your balance,
+          your stakes and your winnings all live in that wallet. If you signed in with a wallet you already had, like MetaMask, Phantom or
+          Solflare, that wallet is only your way in: your Rivaly money is never taken from it.
+        </p>
+        <DocList
+          items={[
+            "Your wallet’s key is split in two. One piece stays on your device and Dynamic holds the other, so neither side can move your money alone.",
+            "Rivaly holds no piece of your key. We can’t move the money in your wallet, and nobody at Rivaly can sign for you.",
+            "Money only moves when you slide to confirm. Your wallet signs the exact amount and where it goes, then Rivaly sends it to the network and pays the network fee, so it can’t be changed on the way.",
+            "Stakes wait in the room’s contract on Elysium until the match is decided, and every stake can be checked on the Elysium explorer from your room.",
+          ]}
+        />
       </DocSection>
 
       <DocSection id="fees" title="Fees">

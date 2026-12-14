@@ -15,8 +15,10 @@ import type { Hex, TypedDataDefinition } from "viem";
 export interface BridgeWallet {
   address: string;
   isSolana: boolean;
-  /** The Elysium (EVM) embedded wallet. Never used for Solana staking or withdrawing. */
+  /** An EVM wallet: the Elysium embedded wallet, or an outside one (MetaMask, Rabby) used only to sign in. */
   isEvm: boolean;
+  /** Made by Dynamic (embedded). Only an embedded EVM wallet is ever the Rivaly wallet. */
+  isEmbedded: boolean;
   /** EVM wallets only: signs an EIP-712 message on Elysium (shows the wallet's confirm sheet). */
   signTypedData?(data: TypedDataDefinition): Promise<Hex>;
   getSigner(): Promise<{ signTransaction(tx: unknown): Promise<{ serialize(opts: { requireAllSignatures: boolean; verifySignatures: boolean }): Uint8Array }> }>;

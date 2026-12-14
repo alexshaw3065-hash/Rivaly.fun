@@ -26,7 +26,7 @@ export const POLICY_DATES = {
   terms: "2026-12-11",
   privacy: "2026-12-13",
   responsiblePlay: "2026-10-08",
-  guide: "2026-12-09",
+  guide: "2026-12-14",
 } as const;
 
 export function formatPolicyDate(iso: string): string {

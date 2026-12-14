@@ -100,7 +100,9 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   // The wallets Dynamic has for this user right now. Dynamic builds this list
   // from its own logged-in user.
   const dynamicSolAddress = wallets.find((w) => w.isSolana)?.address ?? null;
-  const dynamicEvmAddress = wallets.find((w) => w.isEvm)?.address ?? null;
+  // The Rivaly wallet is Dynamic's embedded one; an outside EVM wallet
+  // (MetaMask, Rabby) is only a way to sign in.
+  const dynamicEvmAddress = wallets.find((w) => w.isEvm && w.isEmbedded)?.address ?? null;
 
   // True once Dynamic has been logged in at any point on this page load.
   // (State adjusted during render — React's pattern for deriving from a

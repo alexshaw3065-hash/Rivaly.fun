@@ -161,6 +161,7 @@ function DynamicPublisher() {
           address: w.address,
           isSolana: isSolanaWallet(w),
           isEvm: isEthereumWallet(w),
+          isEmbedded: Boolean(w.connector?.isEmbeddedWallet),
           signTypedData: isEthereumWallet(w)
             ? async (data) => {
                 const client = await w.getWalletClient(String(ELYSIUM.id));
@@ -221,9 +222,15 @@ function ElysiumWalletProvisioner() {
   const router = useRouter();
   const { createWalletAccount, dynamicWaasIsEnabled } = useDynamicWaas();
   const triedFor = useRef<string | null>(null);
+  // Only a Dynamic-made (embedded) EVM wallet counts. Someone who signed in
+  // with MetaMask, Rabby or another outside EVM wallet still needs their
+  // Rivaly wallet made: the server never uses an outside wallet for money
+  // (lib/wallet/evm-credential.ts), so counting it here left them with none.
   const hasEvm =
-    wallets.some((w) => isEthereumWallet(w)) ||
-    (user?.verifiedCredentials ?? []).some((c) => ["eip155", "evm"].includes(String(c.chain ?? "").toLowerCase()) && Boolean(c.address));
+    wallets.some((w) => isEthereumWallet(w) && Boolean(w.connector?.isEmbeddedWallet)) ||
+    (user?.verifiedCredentials ?? []).some(
+      (c) => ["eip155", "evm"].includes(String(c.chain ?? "").toLowerCase()) && Boolean(c.address) && c.walletProvider === "embeddedWallet",
+    );
   // Every account has its Solana wallet; none listed yet means the list is still loading.
   const walletsLoaded = wallets.length > 0;
   const userId = currentUser?.id ?? null;
