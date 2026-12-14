@@ -1,9 +1,12 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { SITE_GRAPH } from "@/components/seo/json-ld";
-import { COMPANY } from "@/lib/company";
 import { SITE_NAME, SITE_URL, siteUrl } from "@/lib/site";
 import { TWITTER_BASE } from "@/lib/seo";
+import { SOCIALS } from "@/lib/socials";
+
+// The community group anyone can join, from the one list of Rivaly's accounts.
+const TELEGRAM = SOCIALS.find((s) => s.key === "telegram")!.href;
 
 // rivaly.fun/pitch: what Rivaly is, the problem, who it's for, why now, how it
 // works, the fee, traction and the roadmap, on one page. Served like the
@@ -74,7 +77,7 @@ export function GET() {
   const landing = file("src", "landing", "landing.html");
   // The wordmark and its gradients come from the landing page, so the two never drift apart.
   const logo = landing.match(/<svg id="navlogo"[\s\S]*?<\/svg>/)?.[0] ?? SITE_NAME;
-  const body = file("src", "pitch", "pitch.html").replace("{{LOGO}}", logo).replaceAll("{{EMAIL}}", COMPANY.email);
+  const body = file("src", "pitch", "pitch.html").replace("{{LOGO}}", logo).replaceAll("{{TELEGRAM}}", TELEGRAM);
   const css = file("src", "pitch", "pitch.css");
   const url = siteUrl("/pitch");
   const title = esc(TITLE);
