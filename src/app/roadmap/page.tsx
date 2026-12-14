@@ -37,7 +37,6 @@ const ROADMAP: { state: State; label: string; steps: Step[] }[] = [
     label: "Next",
     steps: [
       { title: "$RIVALY token", body: "Launches on Elysium." },
-      { title: "Security and audit", body: "Outside experts check our contracts." },
       { title: "Mainnet", body: "Rooms open with real money." },
     ],
   },
