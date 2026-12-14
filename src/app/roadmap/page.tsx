@@ -10,7 +10,7 @@ import { pageMeta } from "@/lib/seo";
 export const metadata = pageMeta({
   title: "Roadmap",
   description:
-    "Where Rivaly is and what comes next: live match rooms, automatic payouts and host earnings are done, the public testnet is running, then the $RIVALY token, a security audit and mainnet.",
+    "Where Rivaly is and what comes next: live match rooms, automatic payouts and host earnings are done, the public testnet is running, then the $RIVALY token and mainnet.",
   path: "/roadmap",
 });
 
