@@ -1,264 +1,264 @@
-<!-- rivaly.fun/pitch: the thesis, in the landing page's world. One sky from daylight to floodlights, the
-     halfway line between sections, white app cards. Every number has its source beside it, and every
-     statement must stay true of the shipped product (see docs/masterplan/10-positioning-and-pitch.md).
-     On launch day: change "Testnet beta", the traction section and "test money" in the footer. -->
-<header class="nav">
-  <a class="brand" href="/" aria-label="Rivaly">{{LOGO}}</a>
-  <nav class="nav-links" aria-label="On this page"><a href="#problem">Problem</a><a href="#how">How it works</a><a href="#model">Model</a><a href="#traction">Traction</a><a href="#next">Roadmap</a></nav>
-  <a class="pill" href="/home">Open app</a>
+<!-- rivaly.fun/pitch: the thesis as a deck of fifteen slides, played from kick-off to full time.
+     Three grounds only: Rivaly blue, paper and night. Every number sits beside its source, and every statement must
+     stay true of the shipped product (docs/masterplan/10-positioning-and-pitch.md). Traction was read from the
+     database on 14 December 2026: re-read it and change the date before changing a number.
+     On launch day: change "Testnet beta", the traction slide and "test money" in the footer. -->
+<header class="chrome top">
+  <a class="brand" href="/" aria-label="Rivaly home">{{LOGO}}</a>
+  <p class="deckname">The Rivaly pitch</p>
+  <nav class="tools" aria-label="Deck"><button class="tool pdf" type="button">Download PDF</button><a class="tool go" href="/home">Open app</a></nav>
 </header>
-<main>
 
-<!-- ── cover: the logo is two halves with a strip between them, so here it is the centre spot and the strip is the halfway line ── -->
-<section class="cover" id="top" aria-labelledby="cover-h">
-  <img class="clouds puff" src="/landing/clouds_bright.webp" alt="">
-  <img class="clouds c2" src="/landing/clouds_bright.webp" alt="">
-  <div class="kick" aria-hidden="true">
-    <svg class="circle" viewBox="0 0 240 240"><circle cx="120" cy="120" r="117" pathLength="100"/></svg>
-    <svg class="spot" viewBox="10 3 100 114"><g class="dl"><path fill="url(#gb)" d="M47.5 94.29L47.5 7.71A1.5 1.5 0 0 0 45.54 6.28A47 47 0 0 0 45.54 95.72A1.5 1.5 0 0 0 47.5 94.29Z"/></g><g class="dr"><path fill="url(#gg)" d="M72.5 112.29L72.5 25.71A1.5 1.5 0 0 1 74.46 24.28A47 47 0 0 1 74.46 113.72A1.5 1.5 0 0 1 72.5 112.29Z"/></g><circle fill="url(#spot)" cx="60" cy="60" r="7.4"/></svg>
+<main class="deck">
+
+<!-- 1 · kick-off -->
+<section class="slide g-blue cover" id="kickoff" data-label="Kick-off" aria-labelledby="s1">
+  <div class="in">
+    <div class="cv">
+      <p class="meta">Pitch · December 2026</p>
+      <h1 id="s1">Predict sport with people, not the house.</h1>
+      <p class="lead">Rivaly is social prediction for sport. Someone makes a prediction on a match, others back it or take the other side, everyone watches together, and the winners are paid automatically.</p>
+      <p class="live">Testnet beta, live on <img src="/landing/elysium.png" alt="Elysium"></p>
+    </div>
+    <svg class="halves" viewBox="0 0 120 120" aria-hidden="true">
+      <path class="hb" fill="url(#gb)" d="M47.5 94.29L47.5 7.71A1.5 1.5 0 0 0 45.54 6.28A47 47 0 0 0 45.54 95.72A1.5 1.5 0 0 0 47.5 94.29Z"/>
+      <path class="hg" fill="url(#gg)" d="M72.5 112.29L72.5 25.71A1.5 1.5 0 0 1 74.46 24.28A47 47 0 0 1 74.46 113.72A1.5 1.5 0 0 1 72.5 112.29Z"/>
+      <circle fill="url(#spot)" cx="60" cy="60" r="7.4"/>
+    </svg>
   </div>
-  <div class="copy">
-    <p class="lead">Social prediction for sport.</p>
-    <h1 id="cover-h">Predict sport with <span class="brush">people,</span> not the house.</h1>
-    <p class="sub">Someone makes a prediction on a match, others back it or take the other side, everyone watches together, and the winners are paid automatically.</p>
-    <p class="testnet">Testnet beta, live on <img src="/landing/elysium.png" alt="Elysium"></p>
-    <div class="actions">
-      <a class="btn btn-ink" href="/home">Open app</a>
-      <a class="btn btn-white" href="mailto:{{EMAIL}}">Email Rivaly</a>
+</section>
+
+<!-- 2 · the problem -->
+<section class="slide g-paper" id="problem" data-label="The problem" aria-labelledby="s2">
+  <div class="in">
+    <h2 id="s2" class="wide">Predicting sport has always been social. The apps split it apart.</h2>
+    <dl class="cols three">
+      <div><dt>Sportsbooks</dt><dd>You play the house. It sets the odds in its favour, profits when you lose and limits people who keep winning.</dd></div>
+      <div><dt>Prediction markets</dt><dd>You trade a price against strangers. Markets need that to keep the price honest, so you can’t pick your opponent or watch with them.</dd></div>
+      <div><dt>Betting with friends</dt><dd>Someone has to hold the money, someone forgets to pay, and people argue about what the bet even was.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<!-- 3 · one weekend, four apps -->
+<section class="slide g-night" id="weekend" data-label="The problem" aria-labelledby="s3">
+  <div class="in split">
+    <div class="head">
+      <h2 id="s3">One prediction, four apps.</h2>
+      <p class="lead">Fans argue about the match in the group chat, bet alone somewhere else, check the score in a third app and chase the money back in the chat.</p>
+    </div>
+    <div class="card week" role="img" aria-label="One weekend, four apps. In the group chat Maya says Chelsea won't win and you say bet you they do. In a betting app you bet alone against a company. A scores app says Chelsea won 2–1. On Monday you ask Maya about the bet and she leaves it on seen.">
+      <div class="row"><p class="app">Group chat <span>Sat</span></p>
+        <p class="msg them"><span class="av no">M</span>Chelsea won’t win this</p>
+        <p class="msg you">Bet you they do</p></div>
+      <div class="row"><p class="app">Betting app <span>Sat</span></p><p class="note">You bet alone, against a company that wins when you lose.</p></div>
+      <div class="row"><p class="app">Scores app <span>Sun</span></p><p class="ft"><img src="/landing/how/che.webp" alt="">Chelsea 2–1 Man United<img src="/landing/how/mun.webp" alt=""></p></div>
+      <div class="row"><p class="app">Group chat <span>Mon</span></p><p class="msg you">So, about that bet</p><p class="seen">Seen</p></div>
     </div>
   </div>
 </section>
 
-<!-- ── the problem ── -->
-<section class="s" id="problem" aria-labelledby="problem-h"><i class="hl" aria-hidden="true"></i>
-  <div class="say">
-    <h2 id="problem-h">Predicting sport has always been social, and the apps split it apart.</h2>
-    <p>Fans argue about the match with their friends, then bet alone. One prediction ends up spread across four apps.</p>
-  </div>
-  <div class="card week" role="img" aria-label="One weekend, four apps. In the group chat Maya says Chelsea won't win and you say bet you they do. In a betting app you bet alone against a company. A scores app says Chelsea won 2–1. On Monday you ask Maya about the bet and she leaves it on seen.">
-    <div class="row"><p class="app">Group chat · Sat</p>
-      <p class="msg them"><span class="av sm no">M</span>Chelsea won’t win this</p>
-      <p class="msg you">Bet you they do</p></div>
-    <div class="row"><p class="app">Betting app · Sat</p><p class="note">You bet alone, against a company that wins when you lose.</p></div>
-    <div class="row"><p class="app">Scores app · Sun</p><p class="ft"><img src="/landing/how/che.webp" alt="">CHE 2–1 MUN<img src="/landing/how/mun.webp" alt=""><span>Full time</span></p></div>
-    <div class="row"><p class="app">Group chat · Mon</p>
-      <p class="msg you">So, about that bet</p><p class="seen">Seen</p></div>
-  </div>
-  <dl class="three">
-    <div><dt>Sportsbooks</dt><dd>You play the house. It sets the odds in its favour, profits when you lose and limits people who keep winning.</dd></div>
-    <div><dt>Prediction markets</dt><dd>You trade a price against strangers. Markets need that to keep the price honest, so you can’t pick your opponent or watch with them.</dd></div>
-    <div><dt>Betting with friends</dt><dd>Someone has to hold the money, someone forgets to pay, and people argue about what the bet even was.</dd></div>
-  </dl>
-</section>
-
-<!-- ── proof that people already do it ── -->
-<section class="s" id="proof" aria-labelledby="proof-h"><i class="hl" aria-hidden="true"></i>
-  <div class="say">
-    <h2 id="proof-h">Fans already predict together.</h2>
-    <p>Brackets, fantasy leagues and group-chat bets are part of following sport. The money is the one part that still happens alone.</p>
-  </div>
-  <ul class="facts">
-    <li><b>38%</b><span>of US sports bettors bet with friends or family.</span><a href="https://conjointly.com/blog/sports-betting-us-2025/">Conjointly, 2025</a></li>
-    <li><b>68M</b><span>Americans filled in a March Madness bracket in 2026.</span><a href="https://frontofficesports.com/bracket-entire-business-ecosystem-march-madness/">Front Office Sports</a></li>
-    <li><b>57M</b><span>people play fantasy sports in the US and Canada.</span><a href="https://thefsga.org/industry-research/">FSGA</a></li>
-    <li><b>76%</b><span>of live-sport viewers use a second screen while they watch, often to message friends.</span><a href="https://fanbanter.co.uk/why-football-fans-have-become-second-screen-supporters">Fan Banter</a></li>
-  </ul>
-</section>
-
-<!-- ── why now ── -->
-<section class="s" id="now" aria-labelledby="now-h"><i class="hl" aria-hidden="true"></i>
-  <div class="say">
-    <h2 id="now-h">Fans are moving away from the bookie, and the big markets are turning social.</h2>
-    <p>People are choosing sport platforms for trust, simplicity and fairness. The largest prediction markets have noticed that sport is social too.</p>
-  </div>
-  <ul class="facts">
-    <li><b>35%</b><span>of bettors say they use sportsbooks less because of prediction markets.</span><a href="https://fortune.com/2026/09/25/sports-books-bettors-leaving-prediction-markets/">Fortune, Sept 2026</a></li>
-    <li><b>2×</b><span>growth in prediction-market trading from May to July 2026, driven largely by sport.</span><a href="https://www.pewresearch.org/short-reads/2026/09/23/prediction-markets-trading-volume-doubled-between-may-and-july-largely-driven-by-sports/">Pew Research Center</a></li>
-  </ul>
-  <div class="plain">
-    <p>In September 2026 Polymarket launched Squads, which brings a group chat into its app (<a href="https://www.morningstar.com/news/pr-newswire/20260908ny42557/polymarket-launches-squads-bringing-the-group-chat-to-prediction-markets">PR Newswire</a>). Even the giants are moving this way.</p>
-    <p>The technology is ready as well. Stablecoins and wallets that are made for you let Rivaly hold a pot and pay the winners in seconds, and nobody has to set up crypto to play.</p>
-  </div>
-</section>
-
-<!-- ── the idea: what each part of the problem becomes ── -->
-<section class="s" id="idea" aria-labelledby="idea-h"><i class="hl" aria-hidden="true"></i>
-  <div class="say">
-    <h2 id="idea-h">The argument, the money, the match and your people, in one room.</h2>
-    <p>Rivaly keeps everything a bet between friends needs in one place, and settles it fairly.</p>
-  </div>
-  <ul class="card swap">
-    <li><s>Somebody has to hold the money</s><span>Stakes are held by Rivaly’s contract on Elysium until the result is decided.</span></li>
-    <li><s>Arguing about what the bet was</s><span>The prediction is written on the room before anyone joins.</span></li>
-    <li><s>Arguing about the result</s><span>Official match data decides it.</span></li>
-    <li><s>Chasing people to pay</s><span>Winners are paid automatically, sometimes before the final whistle.</span></li>
-    <li><s>Betting against a company</s><span>You play people, and Rivaly only takes a fee on winnings.</span></li>
-    <li><s>Setting up crypto</s><span>You sign in with your email and a wallet is made for you.</span></li>
-    <li><s>Watching alone</s><span>Every room has live chat and the match moments as they happen.</span></li>
-  </ul>
-</section>
-
-<!-- ── how it works: one room, start to finish (the landing page's match, drawn still) ── -->
-<section class="s" id="how" aria-labelledby="how-h"><i class="hl" aria-hidden="true"></i>
-  <div class="say">
-    <h2 id="how-h">How a room works</h2>
-    <p>Creating or joining a room takes seconds, and the room stays open for the whole match.</p>
-  </div>
-  <ol class="steps">
-    <li><span class="when">Sun 10:12</span><h3>Make a call</h3><p>Pick a match, say what happens, and put money on it.</p></li>
-    <li><span class="when">Sun 10:19</span><h3>Someone takes the other side</h3><p>A friend, or anyone in a public room, backs the other side. Rivaly never does.</p></li>
-    <li><span class="when">Live</span><h3>Watch it together</h3><p>The room moves with the match, and the chat is the people you’re up against.</p></li>
-    <li><span class="when">Full time</span><h3>Winners split the pool</h3><p>The pool is paid to the winners’ wallets, in proportion to what each person staked.</p></li>
-  </ol>
-  <div class="card room" role="img" aria-label="A room on Chelsea v Man United: Chelsea to win. You are on YES and Maya is on NO. Full time, Chelsea win 2–1, so YES wins and the winners are paid.">
-    <div class="fx"><img src="/landing/how/che.webp" alt=""><b>CHE</b><i>v</i><b>MUN</b><img src="/landing/how/mun.webp" alt=""><span>Sun 16:30</span></div>
-    <p class="claim">Chelsea to win</p>
-    <div class="pair">
-      <p><span class="av yes">Y</span><b>You</b><span class="tag yes">YES</span></p>
-      <p><span class="tag no">NO</span><b>@maya</b><span class="av no">M</span></p>
-    </div>
-    <div class="bar"><i class="by"></i><i class="bn"></i></div>
-    <div class="result">
-      <p class="ftl">Full time · CHE 2–1 MUN</p>
-      <p class="won">YES wins</p>
-      <p class="to"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.8"/></svg>Paid to the winners’ wallets</p>
-    </div>
-  </div>
-</section>
-
-<!-- ── who it's for (masterplan 10 §4) ── -->
-<section class="s" id="who" aria-labelledby="who-h"><i class="hl" aria-hidden="true"></i>
-  <div class="say">
-    <h2 id="who-h">For fans who’d rather predict with people than against a bookie.</h2>
-    <p>We start with the people who already do it together.</p>
-  </div>
-  <dl class="four">
-    <div><dt>Friends in a group chat</dt><dd>They already argue and bet with each other. Rivaly gives them one place to make the prediction, watch the match and settle it.</dd></div>
-    <div><dt>Office pools and fantasy leagues</dt><dd>They show people already pay to predict with people they know. On Rivaly it can happen every match, with nobody left holding the cash.</dd></div>
-    <div><dt>Creators and tipsters</dt><dd>Today a betting creator often earns when followers lose. On Rivaly, hosts earn from the rooms they open, whoever wins.</dd></div>
-    <div><dt>Fans leaving the bookies</dt><dd>They like the idea of playing people instead of the house, without a trading screen.</dd></div>
-  </dl>
-  <p class="aside">Rivaly isn’t built for professional traders, solo jackpot hunters, under-18s or anyone who shouldn’t be betting.</p>
-</section>
-
-<!-- ── trust ── -->
-<section class="s" id="trust" aria-labelledby="trust-h"><i class="hl" aria-hidden="true"></i>
-  <div class="say">
-    <h2 id="trust-h">Fair, and you can see why.</h2>
-    <p>Rivaly is the referee. It holds the money, checks the result and pays the winners, and it never takes a side.</p>
-  </div>
-  <dl class="four">
-    <div><dt>The money is held</dt><dd>Stakes sit with Rivaly’s contract on Elysium from the moment they’re placed. Stakes and payouts are public transactions on the chain.</dd></div>
-    <div><dt>Official data decides</dt><dd>Every room says where its result comes from before anyone joins. Rivaly posts the result from official match data, and the contract pays out from it.</dd></div>
-    <div><dt>Nothing is hidden</dt><dd>The fee is shown on the stake panel, the result and the receipt. If nobody takes the other side or the match is called off, everyone gets their stake back.</dd></div>
-    <div><dt>Real money comes later</dt><dd>Today everyone plays with test money. Before real money, outside experts check our contracts and players get limits they set themselves.</dd></div>
-  </dl>
-</section>
-
-<!-- ── business model: the referee's cut (5% of the winners' profit: 3% Rivaly, 2% host). Percentages only, never amounts ── -->
-<section class="s fee" id="model" aria-labelledby="model-h"><i class="hl" aria-hidden="true"></i>
-  <div class="say">
-    <h2 id="model-h"><span class="pct">5%</span> of the win, never the stake.</h2>
-    <p>When a room settles, Rivaly takes 5% of the winners’ profit and splits it: 3% to Rivaly and 2% to whoever hosted the room. Losing costs nothing extra, and refunds, deposits and withdrawals are free.</p>
-    <p>Each room keeps the rates it was made with. We earn when rooms fill up and settle, whichever side wins. The fee is switched on in the testnet beta, on test money.</p>
-  </div>
-  <figure class="ring">
-    <div class="ring-art" role="img" aria-label="A pool drawn as a ring, part YES and part NO. A thin piece is cut from the losing side and splits in two: 3% for Rivaly and 2% for the host. The rest goes to the winners.">
-      <img src="/landing/fees/ring_end.webp" width="1000" height="1100" alt="" loading="lazy" decoding="async">
-      <span class="side s-yes">YES</span><span class="side s-no">NO</span>
-      <span class="mid">The rest goes<br>to the winners</span>
-      <span class="cut c-riv"><b>3%</b>Rivaly</span><span class="cut c-host"><b>2%</b>The host</span>
-    </div>
-  </figure>
-</section>
-
-<!-- the light goes after the money, like the landing page -->
-<div class="dusk" aria-hidden="true"><i class="hl"></i></div>
-
-<!-- ── growth: sharing is how a room finds its other side (masterplan 05) ── -->
-<section class="s dark" id="growth" aria-labelledby="growth-h"><i class="hl" aria-hidden="true"></i>
-  <div class="say">
-    <h2 id="growth-h">Every room needs an opponent, so every room gets shared.</h2>
-    <p>A prediction with nobody on the other side isn’t a game yet. Sharing the room is how you find your rival, and each share brings someone new to Rivaly. Hosts earn 2% of the winners’ profit in their rooms, so people with an audience have a reason to bring it.</p>
-  </div>
-  <ol class="loop" aria-label="The Rivaly loop">
-    <li>Someone creates a room</li><li>They challenge their friends</li><li>People join both sides</li><li>The match goes live</li><li>The chat explodes</li><li>The winners are paid</li><li>Screenshots get shared</li><li>New people make new rooms</li>
-  </ol>
-</section>
-
-<!-- ── traction: read from the database; re-read and re-date before changing any number ── -->
-<section class="s dark" id="traction" aria-labelledby="traction-h"><i class="hl" aria-hidden="true"></i>
-  <div class="say">
-    <h2 id="traction-h">Five days into the public testnet.</h2>
-    <p>The testnet opened to everyone on 9 December 2026, with test money. These numbers come from Rivaly’s database on 14 December and include our own test accounts.</p>
-  </div>
-  <div class="card stats">
-    <p class="stat"><span>Accounts with an Elysium wallet</span><b>26</b></p>
-    <p class="stat"><span>People who staked in a room</span><b>17</b></p>
-    <div class="stat back"><p><span>Joined two rooms or more</span><b>11 <small>of 17</small></b></p><div class="bar" role="img" aria-label="11 of 17"><i style="--v:.647"></i></div></div>
-    <p class="stat"><span>Rooms on Elysium</span><b>22</b></p>
-    <p class="stat detail"><span>6 settled, 6 refunded and 10 still open</span></p>
-    <p class="stat"><span>Transactions Rivaly sent on Elysium</span><b>121</b></p>
-    <p class="stat"><span>Testers from our Telegram drive</span><b>11</b></p>
-  </div>
-</section>
-
-<!-- ── competition (masterplan 10 §10): never "first", never "unique" ── -->
-<section class="s dark" id="field" aria-labelledby="field-h"><i class="hl" aria-hidden="true"></i>
-  <div class="say">
-    <h2 id="field-h">The category is real, and it’s getting crowded.</h2>
-    <p>Apps where people bet against each other, like Slips, Rebet and BettorEdge, already exist. Prediction markets are adding social features, and other teams call themselves social prediction markets. All of that tells us fans want this.</p>
-  </div>
-  <div class="mix">
-    <p>The mix Rivaly puts together is rarer:</p>
-    <ul>
-      <li>Pools of any size, as well as one on one</li>
-      <li>A live room to watch the match in together</li>
-      <li>Anyone can host a room and earn from it</li>
-      <li>Email sign-in, with the crypto out of sight</li>
+<!-- 4 · people already predict together -->
+<section class="slide g-paper" id="social" data-label="The proof" aria-labelledby="s4">
+  <div class="in">
+    <h2 id="s4" class="wide">Fans already predict together. Only the money happens alone.</h2>
+    <ul class="figs four">
+      <li><b>38%</b><span>of US sports bettors bet with friends or family.</span><a href="https://conjointly.com/blog/sports-betting-us-2025/">Conjointly, 2025</a></li>
+      <li><b>68M</b><span>Americans filled in a March Madness bracket in 2026.</span><a href="https://frontofficesports.com/bracket-entire-business-ecosystem-march-madness/">Front Office Sports</a></li>
+      <li><b>57M</b><span>people play fantasy sports in the US and Canada.</span><a href="https://thefsga.org/industry-research/">FSGA</a></li>
+      <li><b>76%</b><span>of live-sport viewers use a second screen, often to message friends.</span><a href="https://fanbanter.co.uk/why-football-fans-have-become-second-screen-supporters">Fan Banter</a></li>
     </ul>
-    <p>What keeps people coming back lives on Rivaly: their rivals, their record and the rooms they host.</p>
   </div>
 </section>
 
-<!-- ── where it's going: the same steps and words as /roadmap (src/app/roadmap/page.tsx); move them together ── -->
-<section class="s dark" id="next" aria-labelledby="next-h"><i class="hl" aria-hidden="true"></i>
-  <div class="say">
-    <h2 id="next-h">Where Rivaly is going</h2>
-    <p>Football comes first, the NFL is already live, and the same room works for any sport with an official result.</p>
-  </div>
-  <ol class="road">
-    <li class="done"><h3>Live match rooms</h3><p>Pick a side, chat and watch it together.</p></li>
-    <li class="done"><h3>Automatic payouts</h3><p>Winners are paid once the result is in.</p></li>
-    <li class="done"><h3>Hosts earn 2%</h3><p>A share of the winners’ profit in rooms you open.</p></li>
-    <li class="now"><h3>Rivaly testnet</h3><p>Open to everyone, with test money.</p></li>
-    <li><h3>$RIVALY token</h3><p>Launches on Elysium.</p></li>
-    <li><h3>Security and audit</h3><p>Outside experts check our contracts.</p></li>
-    <li class="goal"><h3>Mainnet</h3><p>Rooms open with real money.</p></li>
-  </ol>
-  <div class="after"><p class="label">After mainnet</p>
-    <ul><li><b>Partnerships</b>Communities and creators take each other on.</li><li><b>Local payments</b>Add and withdraw money in your own currency.</li><li><b>More features</b>New ways to predict and more competitions.</li></ul>
-  </div>
-</section>
-
-<div class="night" aria-hidden="true">
-  <div class="mast l"><img loading="lazy" decoding="async" src="/landing/sky/mast_off.webp" alt=""><img class="lit" loading="lazy" decoding="async" src="/landing/sky/mast_on.webp" alt=""></div><div class="mast r"><img loading="lazy" decoding="async" src="/landing/sky/mast_off.webp" alt=""><img class="lit" loading="lazy" decoding="async" src="/landing/sky/mast_on.webp" alt=""></div>
-</div>
-</main>
-<div class="end">
-  <section aria-labelledby="end-h">
-    <h2 id="end-h">Settle it on Rivaly.</h2>
-    <p>Pick a match, take a side, and see who thinks differently than you.</p>
-    <div class="actions">
-      <a class="btn btn-light" href="/home">Open app</a>
-      <a class="btn btn-line" href="mailto:{{EMAIL}}">Email Rivaly</a>
+<!-- 5 · why now -->
+<section class="slide g-night" id="now" data-label="Why now" aria-labelledby="s5">
+  <div class="in split">
+    <div class="head">
+      <h2 id="s5">Fans are leaving the bookie, and the big markets are turning social.</h2>
+      <p class="lead">In September 2026 Polymarket launched Squads, which brings a group chat into its app (<a href="https://www.morningstar.com/news/pr-newswire/20260908ny42557/polymarket-launches-squads-bringing-the-group-chat-to-prediction-markets">PR Newswire</a>). The technology is ready too: stablecoins and wallets made for you let Rivaly hold a pot and pay winners in seconds, with no crypto setup.</p>
     </div>
-  </section>
-  <footer>
-    <nav class="ends" aria-label="Footer">
-      <ul><li><a href="/docs">How it works</a></li><li><a href="/about">About</a></li><li><a href="/roadmap">Roadmap</a></li><li><a href="/support">Support</a></li></ul>
-      <ul><li><a href="/responsible-play">Responsible play</a></li><li><a href="/terms">Terms</a></li><li><a href="/privacy">Privacy</a></li></ul>
-    </nav>
-    <p class="fine">18+ only. Rivaly is in beta and runs on test money.</p>
-  </footer>
-</div>
+    <ul class="figs">
+      <li><b>35%</b><span>of bettors say they use sportsbooks less because of prediction markets.</span><a href="https://fortune.com/2026/09/25/sports-books-bettors-leaving-prediction-markets/">Fortune, September 2026</a></li>
+      <li><b>2×</b><span>growth in prediction-market trading from May to July 2026, driven largely by sport.</span><a href="https://www.pewresearch.org/short-reads/2026/09/23/prediction-markets-trading-volume-doubled-between-may-and-july-largely-driven-by-sports/">Pew Research Center</a></li>
+    </ul>
+  </div>
+</section>
+
+<!-- 6 · the idea -->
+<section class="slide g-blue" id="idea" data-label="The idea" aria-labelledby="s6">
+  <div class="in split">
+    <div class="head">
+      <h2 id="s6">The argument, the money, the match and your people, in one room.</h2>
+      <p class="lead">Everything a bet between friends needs, settled fairly.</p>
+    </div>
+    <ul class="swap">
+      <li><s>Somebody has to hold the money</s><span>Stakes are held by Rivaly’s contract on Elysium until the result is decided.</span></li>
+      <li><s>Arguing about what the bet was</s><span>The prediction is written on the room before anyone joins.</span></li>
+      <li><s>Arguing about the result</s><span>Official match data decides it.</span></li>
+      <li><s>Chasing people to pay</s><span>Winners are paid automatically, sometimes before the final whistle.</span></li>
+      <li><s>Setting up crypto</s><span>You sign in with your email, and a wallet is made for you.</span></li>
+      <li><s>Watching alone</s><span>Every room has live chat and the match moments as they happen.</span></li>
+    </ul>
+  </div>
+</section>
+
+<!-- 7 · how a room works -->
+<section class="slide g-paper" id="how" data-label="How it works" aria-labelledby="s7">
+  <div class="in split">
+    <div class="head">
+      <h2 id="s7">How a room works</h2>
+      <ol class="steps">
+        <li><b>Make a call</b>Pick a match, say what happens, and put money on it.</li>
+        <li><b>Someone takes the other side</b>A friend, or anyone in a public room. Rivaly never does.</li>
+        <li><b>Watch it together</b>The room moves with the match, and the chat is the people you’re up against.</li>
+        <li><b>Winners split the pool</b>In proportion to what each person staked, paid to their wallets.</li>
+      </ol>
+    </div>
+    <div class="card room" role="img" aria-label="A room on Chelsea v Man United: Chelsea to win. You are on YES and Maya is on NO. Full time, Chelsea win 2–1, so YES wins and the winners are paid.">
+      <div class="fx"><img src="/landing/how/che.webp" alt=""><b>CHE</b><i>v</i><b>MUN</b><img src="/landing/how/mun.webp" alt=""><span>Sun 16:30</span></div>
+      <p class="claim">Chelsea to win</p>
+      <div class="pair"><p><span class="av yes">Y</span><b>You</b><span class="tag yes">YES</span></p><p><span class="tag no">NO</span><b>@maya</b><span class="av no">M</span></p></div>
+      <div class="bar"><i class="by"></i><i class="bn"></i></div>
+      <div class="result"><p class="ftl">Full time · CHE 2–1 MUN</p><p class="won">YES wins</p>
+        <p class="to"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.8"/></svg>Paid to the winners’ wallets</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 8 · who it's for (masterplan 10 §4) -->
+<section class="slide g-paper" id="who" data-label="Who it’s for" aria-labelledby="s8">
+  <div class="in">
+    <h2 id="s8" class="wide">For fans who’d rather predict with people than against a bookie.</h2>
+    <dl class="cols four">
+      <div><dt>Friends in a group chat</dt><dd>They already argue and bet with each other. Rivaly gives them one place to make it, watch it and settle it.</dd></div>
+      <div><dt>Office pools and fantasy leagues</dt><dd>Proof that people pay to predict with people they know. On Rivaly it can happen every match.</dd></div>
+      <div><dt>Creators and tipsters</dt><dd>A betting creator often earns when followers lose. On Rivaly, hosts earn from their rooms, whoever wins.</dd></div>
+      <div><dt>Fans leaving the bookies</dt><dd>They want to play people instead of the house, without a trading screen.</dd></div>
+    </dl>
+    <p class="foot">Not for professional traders, solo jackpot hunters, under-18s or anyone who shouldn’t be betting.</p>
+  </div>
+</section>
+
+<!-- 9 · trust -->
+<section class="slide g-night" id="trust" data-label="Trust" aria-labelledby="s9">
+  <div class="in">
+    <h2 id="s9" class="wide">Rivaly is the referee. It never takes a side.</h2>
+    <dl class="cols four">
+      <div><dt>The money is held</dt><dd>Stakes sit with Rivaly’s contract on Elysium from the moment they’re placed, and stakes and payouts are public on the chain.</dd></div>
+      <div><dt>Official data decides</dt><dd>Each room names its result source before anyone joins. Rivaly posts the result from official match data, and the contract pays out from it.</dd></div>
+      <div><dt>Nothing is hidden</dt><dd>The fee is on the stake panel, the result and the receipt. If nobody takes the other side, everyone gets their stake back.</dd></div>
+      <div><dt>Real money comes later</dt><dd>Everyone plays with test money today. Before real money, outside experts check our contracts and players get limits.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<!-- 10 · the fee: 5% of the winners' profit, 3% Rivaly and 2% host. Percentages only, never amounts -->
+<section class="slide g-paper" id="model" data-label="Business model" aria-labelledby="s10">
+  <div class="in split">
+    <div class="head">
+      <h2 id="s10"><span class="big">5%</span> of the win, never the stake.</h2>
+      <p class="lead">When a room settles, the only fee is 5% of the winners’ profit. Losing costs nothing extra, and refunds, deposits and withdrawals are free.</p>
+    </div>
+    <figure class="split-bar">
+      <figcaption>The winners’ profit in a settled room</figcaption>
+      <div class="track" role="img" aria-label="95% to the winners, 3% to Rivaly, 2% to the room's host"><i class="w"></i><i class="r"></i><i class="h"></i></div>
+      <dl>
+        <div class="kw"><dt>95%</dt><dd>to the winners</dd></div>
+        <div class="kr"><dt>3%</dt><dd>to Rivaly</dd></div>
+        <div class="kh"><dt>2%</dt><dd>to the room’s host</dd></div>
+      </dl>
+      <p class="note2">Each room keeps the rates it was made with. Rivaly earns when rooms fill up and settle, whichever side wins. The fee is on in the testnet beta, on test money.</p>
+    </figure>
+  </div>
+</section>
+
+<!-- 11 · growth: sharing is how a room finds its other side (masterplan 05) -->
+<section class="slide g-night" id="growth" data-label="Growth" aria-labelledby="s11">
+  <div class="in split">
+    <div class="head">
+      <h2 id="s11">Every room needs an opponent, so every room gets shared.</h2>
+      <p class="lead">Sharing a room is how you find your rival, and every share brings someone new to Rivaly. Hosts earn 2% of the winners’ profit in their rooms, so people with an audience have a reason to bring it.</p>
+    </div>
+    <ol class="loop">
+      <li>A room is created</li><li>Friends are challenged</li><li>People join both sides</li><li>The match goes live</li>
+      <li>The winners are paid</li><li>Results get shared</li><li>New people arrive</li><li>They create rooms</li>
+    </ol>
+  </div>
+</section>
+
+<!-- 12 · traction: read from the database on 14 December 2026, our own test accounts included -->
+<section class="slide g-paper" id="traction" data-label="Traction" aria-labelledby="s12">
+  <div class="in">
+    <h2 id="s12" class="wide">Five days into the public testnet.</h2>
+    <ul class="figs six">
+      <li><b>26</b><span>accounts with an Elysium wallet</span></li>
+      <li><b>17</b><span>people staked in a room</span></li>
+      <li><b>11<small> of 17</small></b><span>came back and joined another room</span></li>
+      <li><b>22</b><span>rooms on Elysium: 6 settled, 6 refunded, 10 open</span></li>
+      <li><b>121</b><span>transactions sent by Rivaly on Elysium</span></li>
+      <li><b>11</b><span>testers from our Telegram drive</span></li>
+    </ul>
+    <p class="foot">The testnet opened to everyone on 9 December 2026, with test money. Read from Rivaly’s database on 14 December, including our own test accounts.</p>
+  </div>
+</section>
+
+<!-- 13 · the field (masterplan 10 §10): never "first", never "unique" -->
+<section class="slide g-paper" id="field" data-label="Competition" aria-labelledby="s13">
+  <div class="in split">
+    <div class="head">
+      <h2 id="s13">The category is real, and it’s getting crowded.</h2>
+      <p class="lead">Apps where people bet against each other, like Slips, Rebet and BettorEdge, already exist. Prediction markets are adding social features. That tells us fans want this.</p>
+    </div>
+    <div class="mix">
+      <p class="mix-h">Rivaly brings together</p>
+      <ul>
+        <li>Pools of any size, as well as one on one</li>
+        <li>A live room to watch the match in together</li>
+        <li>Anyone can host a room and earn from it</li>
+        <li>Email sign-in, with the crypto out of sight</li>
+      </ul>
+      <p class="foot">What keeps people here lives on Rivaly: their rivals, their record and the rooms they host.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 14 · roadmap: the same steps and words as /roadmap (src/app/roadmap/page.tsx); move them together -->
+<section class="slide g-night" id="roadmap" data-label="Roadmap" aria-labelledby="s14">
+  <div class="in">
+    <h2 id="s14" class="wide">From testnet to real money</h2>
+    <ol class="road">
+      <li class="done"><b>Live match rooms</b>Pick a side, chat and watch it together.</li>
+      <li class="done"><b>Automatic payouts</b>Winners are paid once the result is in.</li>
+      <li class="done"><b>Hosts earn 2%</b>A share of the winners’ profit in rooms you open.</li>
+      <li class="now"><b>Rivaly testnet</b>Open to everyone, with test money.</li>
+      <li><b>$RIVALY token</b>Launches on Elysium.</li>
+      <li><b>Security and audit</b>Outside experts check our contracts.</li>
+      <li class="end"><b>Mainnet</b>Rooms open with real money.</li>
+    </ol>
+    <p class="foot">After mainnet: partnerships between communities and creators, local payments in your own currency, and more ways to predict on more competitions.</p>
+  </div>
+</section>
+
+<!-- 15 · full time -->
+<section class="slide g-blue close" id="fulltime" data-label="Full time" aria-labelledby="s15">
+  <div class="in">
+    <h2 id="s15">Settle it on Rivaly.</h2>
+    <p class="lead">Football comes first, the NFL is already live, and the same room works for any sport with an official result.</p>
+    <div class="actions"><a class="btn solid" href="/home">Open app</a><a class="btn line" href="mailto:{{EMAIL}}">{{EMAIL}}</a></div>
+    <footer>
+      <nav aria-label="Footer"><a href="/docs">How it works</a><a href="/about">About</a><a href="/roadmap">Roadmap</a><a href="/support">Support</a><a href="/responsible-play">Responsible play</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a></nav>
+      <p>18+ only. Rivaly is in beta and runs on test money.</p>
+    </footer>
+  </div>
+</section>
+</main>
+
+<!-- the match clock: the deck runs from kick-off to full time. Shown only with the script, which fills it in -->
+<nav class="chrome clock" aria-label="Slides" hidden>
+  <button class="step prev" type="button" aria-label="Previous slide"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg></button>
+  <p class="where"><b class="min">0′</b><span class="lab">Kick-off</span></p>
+  <ol class="ticks"></ol>
+  <p class="count"><span class="n">1</span> / <span class="t">15</span></p>
+  <button class="step next" type="button" aria-label="Next slide"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg></button>
+</nav>

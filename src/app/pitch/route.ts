@@ -23,24 +23,51 @@ const TITLE = "Rivaly pitch: social prediction for sport";
 const DESCRIPTION =
   "Why we're building Rivaly: predicting sport has always been social, and the apps split it apart. The problem, who it's for, why now, how a room works, the fee, traction on the testnet and what comes next.";
 
-// The bar's colour follows the sky: light while the idea is told, dark from the dusk on.
+// The deck's controls. Each bar takes the ground of the slide under it, and the match clock shows where you are, from
+// kick-off (0′) to full time (90′). Arrow keys, Page Up/Down and Space move a slide at a time. Without the script the
+// slides are simply a page you scroll, and the clock stays hidden.
 const SCRIPT = `(() => {
-  const b = document.body, nav = document.querySelector('.nav'), cover = document.querySelector('.cover'), dusk = document.querySelector('.dusk'), night = document.querySelector('.night');
-  const mix = (a, c, t) => '#' + [0, 2, 4].map(i => Math.round(parseInt(a.substr(i, 2), 16) * (1 - t) + parseInt(c.substr(i, 2), 16) * t).toString(16).padStart(2, '0')).join('');
-  const bar = nav.offsetHeight;
-  let ticking = false;
+  const $ = s => document.querySelector(s), slides = [...document.querySelectorAll('.slide')], n = slides.length;
+  const top = $('.chrome.top'), clock = $('.chrome.clock'), ticks = clock.querySelector('.ticks');
+  const minute = i => Math.round(i * 90 / (n - 1)) + '\u2032';
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const ground = s => s.classList.contains('g-paper') ? 'paper' : s.classList.contains('g-night') ? 'night' : 'blue';
+  slides.forEach((s, i) => {
+    const li = document.createElement('li'), b = document.createElement('button');
+    b.type = 'button'; b.title = minute(i) + ' ' + s.dataset.label; b.setAttribute('aria-label', 'Slide ' + (i + 1) + ', ' + s.dataset.label);
+    b.onclick = () => go(i); li.append(b); ticks.append(li);
+  });
+  const marks = [...ticks.querySelectorAll('button')];
+  clock.querySelector('.t').textContent = n;
+  clock.hidden = false;
+  const at = y => { for (let i = n - 1; i >= 0; i--) if (slides[i].getBoundingClientRect().top <= y) return i; return 0; };
+  let cur = -1, ticking = false;
   function paint() {
     ticking = false;
-    const past = cover.querySelector('h1').getBoundingClientRect().bottom < bar, d = dusk.getBoundingClientRect(), dark = d.top + d.height * .45 < bar;
-    b.classList.toggle('past', past); b.classList.toggle('dark', dark);
-    if (past && !dark) nav.style.setProperty('--bar', mix('b9dcfb', '8fb8f1', Math.min(1, Math.max(0, scrollY / (scrollY + d.top)))));
+    top.dataset.g = ground(slides[at(top.offsetHeight / 2)]);
+    clock.dataset.g = ground(slides[at(innerHeight - clock.offsetHeight / 2)]);
+    const i = at(innerHeight * .45);
+    if (i === cur) return;
+    cur = i;
+    clock.querySelector('.min').textContent = minute(i);
+    clock.querySelector('.lab').textContent = slides[i].dataset.label;
+    clock.querySelector('.n').textContent = i + 1;
+    clock.style.setProperty('--p', (i + 1) / n);
+    clock.querySelector('.prev').disabled = i === 0; clock.querySelector('.next').disabled = i === n - 1;
+    marks.forEach((m, j) => { m.classList.toggle('on', j === i); m.classList.toggle('past', j < i); m.toggleAttribute('aria-current', j === i); });
   }
+  function go(i) { i = Math.max(0, Math.min(n - 1, i)); slides[i].scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); }
+  clock.querySelector('.prev').onclick = () => go(cur - 1);
+  clock.querySelector('.next').onclick = () => go(cur + 1);
+  $('.pdf').onclick = () => print();
+  addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+    const k = e.key, next = ['ArrowDown', 'ArrowRight', 'PageDown'].includes(k) || (k === ' ' && !e.shiftKey), prev = ['ArrowUp', 'ArrowLeft', 'PageUp'].includes(k) || (k === ' ' && e.shiftKey);
+    if (next || prev || k === 'Home' || k === 'End') { e.preventDefault(); go(k === 'Home' ? 0 : k === 'End' ? n - 1 : cur + (next ? 1 : -1)); }
+  });
   addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(paint); } }, { passive: true });
-  addEventListener('resize', paint); paint();
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObserver' in window) {
-    night.style.setProperty('--lit', 0);
-    new IntersectionObserver((es, io) => es.forEach(e => { if (e.isIntersecting) { io.disconnect(); night.classList.add('strike'); } }), { threshold: .45 }).observe(night);
-  }
+  addEventListener('resize', () => { cur = -1; paint(); });
+  paint();
 })();`;
 
 export function GET() {
