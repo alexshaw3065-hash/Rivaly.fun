@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /**
  * A short number typed one box per digit: a PIN (hidden as dots) or a code
@@ -27,6 +27,12 @@ export function CodeInput({
 }) {
   const [value, setValue] = useState("");
   const [focused, setFocused] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  // Ready to type as soon as it's usable. autoFocus isn't enough: the next
+  // step can appear while the last one is still finishing, so still disabled.
+  useEffect(() => {
+    if (!disabled) input.current?.focus();
+  }, [disabled]);
   return (
     <div className="relative mx-auto w-fit">
       <div aria-hidden className={`flex justify-center gap-2 ${disabled ? "opacity-40" : ""}`}>
@@ -45,7 +51,7 @@ export function CodeInput({
         })}
       </div>
       <input
-        autoFocus
+        ref={input}
         type="text"
         inputMode="numeric"
         pattern="[0-9]*"
