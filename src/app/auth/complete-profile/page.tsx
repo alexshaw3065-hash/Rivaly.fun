@@ -4,7 +4,9 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { useCurrentUser } from "@/components/current-user-provider";
 import { markUsernameClaimed } from "@/components/username-gate";
+import { afterClaimPath } from "@/lib/after-claim";
 
 const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
 
@@ -15,7 +17,9 @@ const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
 export default function CompleteProfilePage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const next = searchParams.get("next") ?? "/home";
+  const next = searchParams.get("next");
+  // Still the generated name here; claiming a real one retires it.
+  const oldUsername = useCurrentUser()?.username ?? null;
 
   const [username, setUsername] = useState("");
   const [touched, setTouched] = useState(false);
@@ -57,7 +61,7 @@ export default function CompleteProfilePage() {
     }
 
     markUsernameClaimed();
-    router.push(next);
+    router.push(afterClaimPath(next, oldUsername, username));
     router.refresh();
   }
 
