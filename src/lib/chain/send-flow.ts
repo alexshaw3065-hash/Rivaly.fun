@@ -8,7 +8,11 @@
 //            user's own wallet and this deployment's chain settings, the
 //            signatures are verified, then the relayer sends it via the queue.
 //
-// Nothing is stored between the two: the user's signature covers every value
+// With the withdrawal PIN on (lib/withdraw-pin/gate.ts), prepare checks the PIN
+// and approves that one withdrawal, and submit uses the approval up. Off, the
+// PIN changes nothing.
+//
+// Otherwise nothing is stored between the two: the user's signature covers every value
 // that matters, so a tampered draft fails the signature check or the
 // contract's. The queue key is the signed nonce, so a retried submit can never
 // send twice (Permit2 would refuse a reused nonce anyway).
@@ -20,6 +24,8 @@ import { settleJob } from "./queue.ts";
 import { chainReader, verifyUserSignature } from "./server.ts";
 import { queueDeps } from "./stake-flow.ts";
 import { usdcCents } from "./stakes.ts";
+import { approveWithdrawal, PIN_CHECK_FAILED, spendApproval } from "../withdraw-pin/gate.ts";
+import { pinStepMessage, type PinStep } from "../withdraw-pin/types.ts";
 import {
   destinationProblem,
   draftSend,
@@ -38,22 +44,39 @@ if (typeof window !== "undefined") {
 
 type Admin = ReturnType<typeof createAdminClient>;
 
-export type PrepareSendResult = { ok: true; draft: unknown } | { ok: false; error: string };
-export type SendResult = { ok: true; txHash: string } | { ok: false; error: string; pending?: boolean };
+// `pin`: what the withdrawal PIN needs first (create it, enter it, or wait).
+export type PrepareSendResult = { ok: true; draft: unknown } | { ok: false; error: string; pin?: PinStep };
+export type SendResult = { ok: true; txHash: string } | { ok: false; error: string; pending?: boolean; pin?: PinStep };
 
 export const SEND_UNAVAILABLE = "Withdrawals aren't available right now — try again shortly.";
 const RETRY = "Couldn't send that — try again.";
 
-export async function prepareSend(wallet: Address, to: string, amountCents: number): Promise<PrepareSendResult> {
+/** Runs a PIN check; if the check itself fails, the withdrawal is refused. */
+async function pinGate(check: () => Promise<PinStep | null>): Promise<{ error: string; pin?: PinStep } | null> {
+  try {
+    const pin = await check();
+    return pin && { error: pinStepMessage(pin), pin };
+  } catch (e) {
+    console.error("[withdraw] PIN check failed", e instanceof Error ? e.message : "unknown error");
+    return { error: PIN_CHECK_FAILED };
+  }
+}
+
+export async function prepareSend(admin: Admin, userId: string, wallet: Address, to: string, amountCents: number, pin?: unknown): Promise<PrepareSendResult> {
   const cfg = chainConfig();
   if (!cfg) return { ok: false, error: SEND_UNAVAILABLE };
+  let draft: SendDraft;
   try {
-    return { ok: true, draft: sendDraftToJson(await draftSend(chainReader(), cfg, wallet, to.trim(), amountCents)) };
+    draft = await draftSend(chainReader(), cfg, wallet, to.trim(), amountCents);
   } catch (e) {
     if (e instanceof SendError) return { ok: false, error: e.message };
     console.error("[withdraw] prepare failed", e);
     return { ok: false, error: SEND_UNAVAILABLE };
   }
+  // After the draft, so a mistyped address or amount never costs a PIN try.
+  const stopped = await pinGate(() => approveWithdrawal(admin, userId, draft, pin));
+  if (stopped) return { ok: false, ...stopped };
+  return { ok: true, draft: sendDraftToJson(draft) };
 }
 
 export async function submitSend(admin: Admin, userId: string, wallet: Address, draftJson: unknown, sigs: SendSignatures): Promise<SendResult> {
@@ -102,6 +125,11 @@ export async function submitSend(admin: Admin, userId: string, wallet: Address, 
   } catch {
     return { ok: false, error: RETRY };
   }
+
+  // Last check before money moves: the PIN approved exactly this withdrawal,
+  // and it hasn't been used. Nothing the browser sends can answer for it.
+  const stopped = await pinGate(() => spendApproval(admin, userId, draft));
+  if (stopped) return { ok: false, ...stopped };
 
   const row = await settleJob(queueDeps(admin), {
     key: `withdraw:${wallet.toLowerCase()}:${t.nonce.toString(16)}`,

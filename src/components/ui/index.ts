@@ -6,3 +6,4 @@ export { Card, SectionHeader, ListGroup, ListRow, Badge, LiveBadge, Skeleton, Em
 export { Amount } from "./amount";
 export { Sheet } from "./sheet";
 export { SlideToConfirm } from "./slide-to-confirm";
+export { CodeInput } from "./code-input";

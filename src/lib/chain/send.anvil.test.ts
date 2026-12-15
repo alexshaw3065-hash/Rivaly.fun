@@ -15,12 +15,14 @@ import { setQueueStoreForTests } from "./stake-flow.ts";
 import { prepareSend, submitSend } from "./send-flow.ts";
 import { sendDraftFromJson, signSendDraft } from "./sends.ts";
 import { usdcCents } from "./stakes.ts";
+import { hashPin } from "../withdraw-pin/hash.ts";
 
 const URL = process.env.ANVIL_URL;
 const root = new globalThis.URL("../../../", import.meta.url);
 const artifact = (name: string) =>
   JSON.parse(readFileSync(new globalThis.URL(`contracts/out/${name}.sol/${name}.json`, root), "utf8")) as { abi: unknown[]; bytecode: { object: Hex } };
 
+const USER = "00000000-0000-4000-8000-000000000001";
 type Admin = Parameters<typeof submitSend>[0];
 
 describe("Elysium withdrawals on a local chain", { skip: !URL && "ANVIL_URL not set" }, () => {
@@ -30,7 +32,8 @@ describe("Elysium withdrawals on a local chain", { skip: !URL && "ANVIL_URL not 
   const owner = privateKeyToAccount(generatePrivateKey());
   const relayerKey = generatePrivateKey();
   const store = new MemoryQueueStore();
-  const admin = {} as Admin; // the queue uses the in-memory store; nothing else touches the database
+  // The queue uses the in-memory store. The database is only asked about the withdrawal PIN's switches: both off here.
+  const admin = { from: () => ({ select: () => ({ in: async () => ({ data: [], error: null }) }) }) } as unknown as Admin;
   let cfg: ChainConfig;
 
   const realNow = Date.now.bind(Date);
@@ -59,7 +62,7 @@ describe("Elysium withdrawals on a local chain", { skip: !URL && "ANVIL_URL not 
 
   /** Prepare → sign as the browser does (sends.ts) → submit. */
   async function withdraw(user: PrivateKeyAccount, to: Address, amountCents: number) {
-    const prep = await prepareSend(user.address, to, amountCents);
+    const prep = await prepareSend(admin, USER, user.address, to, amountCents);
     assert.ok(prep.ok, JSON.stringify(prep));
     if (!prep.ok) throw new Error();
     const draft = JSON.parse(JSON.stringify(prep.draft)); // as it crosses the network
@@ -129,7 +132,7 @@ describe("Elysium withdrawals on a local chain", { skip: !URL && "ANVIL_URL not 
   it("a draft changed after signing (new destination or amount) is refused and nothing moves", async () => {
     const user = await newUser(100);
     const to = someone();
-    const prep = await prepareSend(user.address, to, 1_000);
+    const prep = await prepareSend(admin, USER, user.address, to, 1_000);
     assert.ok(prep.ok);
     if (!prep.ok) return;
     const draft = JSON.parse(JSON.stringify(prep.draft));
@@ -147,7 +150,7 @@ describe("Elysium withdrawals on a local chain", { skip: !URL && "ANVIL_URL not 
   it("one user can't submit another user's wallet as theirs", async () => {
     const victim = await newUser(100);
     const attacker = await newUser(1);
-    const prep = await prepareSend(victim.address, attacker.address, 5_000);
+    const prep = await prepareSend(admin, USER, victim.address, attacker.address, 5_000);
     assert.ok(prep.ok);
     if (!prep.ok) return;
     const draft = JSON.parse(JSON.stringify(prep.draft));
@@ -167,7 +170,7 @@ describe("Elysium withdrawals on a local chain", { skip: !URL && "ANVIL_URL not 
       [cfg.transfers, 100],
       [user.address, 100],
     ] as const) {
-      const prep = await prepareSend(user.address, to, amount);
+      const prep = await prepareSend(admin, USER, user.address, to, amount);
       assert.equal(prep.ok, false, `${to} ${amount}`);
     }
     assert.equal(await cents(user.address), 1_000);
@@ -176,7 +179,7 @@ describe("Elysium withdrawals on a local chain", { skip: !URL && "ANVIL_URL not 
   it("a balance spent between prepare and submit gets a clear refusal, not a failed send", async () => {
     const user = await newUser(10);
     const to = someone();
-    const prep = await prepareSend(user.address, to, 1_000);
+    const prep = await prepareSend(admin, USER, user.address, to, 1_000);
     assert.ok(prep.ok);
     if (!prep.ok) return;
     const draft = JSON.parse(JSON.stringify(prep.draft));
@@ -190,7 +193,7 @@ describe("Elysium withdrawals on a local chain", { skip: !URL && "ANVIL_URL not 
   it("an expired signature is refused", async () => {
     const user = await newUser(10);
     const to = someone();
-    const prep = await prepareSend(user.address, to, 100);
+    const prep = await prepareSend(admin, USER, user.address, to, 100);
     assert.ok(prep.ok);
     if (!prep.ok) return;
     const draft = JSON.parse(JSON.stringify(prep.draft));
@@ -206,7 +209,7 @@ describe("Elysium withdrawals on a local chain", { skip: !URL && "ANVIL_URL not 
   it("the browser refuses to sign a draft that isn't what the user typed", async () => {
     const user = await newUser(10);
     const to = someone();
-    const prep = await prepareSend(user.address, to, 100);
+    const prep = await prepareSend(admin, USER, user.address, to, 100);
     assert.ok(prep.ok);
     if (!prep.ok) return;
     let signed = false;
@@ -218,5 +221,61 @@ describe("Elysium withdrawals on a local chain", { skip: !URL && "ANVIL_URL not 
     await assert.rejects(signSendDraft(prep.draft, { to, amountCents: 200, signer: user.address }, sign));
     await assert.rejects(signSendDraft(prep.draft, { to, amountCents: 100, signer: someone() }, sign));
     assert.equal(signed, false);
+  });
+
+  it("with the withdrawal PIN on, nothing moves without it, and one PIN moves one withdrawal", async () => {
+    // The PIN's database rules are tested in lib/withdraw-pin; here they're a
+    // few lines in memory, so this covers the path the money takes.
+    process.env.WITHDRAW_PIN_PEPPER = "test-pepper-only-for-these-tests-0123456789";
+    const salt = "00";
+    const right = await hashPin(USER, "4821", salt);
+    let approved: string | null = null;
+    const pinned = {
+      from: () => ({ select: () => ({ in: async () => ({ data: [{ key: "withdraw_pin", enabled: true }], error: null }) }) }),
+      rpc: async (fn: string, a: { p_hash: string; p_withdrawal: string }) => {
+        if (fn === "withdraw_pin_state") return { data: { state: "ready", salt }, error: null };
+        if (fn === "check_withdraw_pin") {
+          approved = a.p_hash === right ? a.p_withdrawal : null;
+          return { data: approved ? { state: "approved" } : { state: "wrong", left: 2 }, error: null };
+        }
+        const ok = approved === a.p_withdrawal;
+        if (ok) approved = null;
+        return { data: ok, error: null };
+      },
+    } as unknown as Admin;
+    const user = await newUser(50);
+    const to = someone();
+    const sign = (draft: unknown, amountCents: number) => signSendDraft(draft, { to, amountCents, signer: user.address }, (d) => user.signTypedData(d));
+
+    // No PIN, wrong PIN: no draft to sign.
+    assert.deepEqual((await prepareSend(pinned, USER, user.address, to, 500)) as object, { ok: false, error: "Enter your withdrawal PIN.", pin: { step: "enter" } });
+    const wrong = await prepareSend(pinned, USER, user.address, to, 500, "0000");
+    assert.ok(!wrong.ok && wrong.pin?.step === "enter" && wrong.pin.left === 2);
+
+    // A draft made some other way, properly signed by the wallet, is still refused.
+    const sneaky = await prepareSend(admin, USER, user.address, to, 2_000);
+    assert.ok(sneaky.ok);
+    if (!sneaky.ok) return;
+    const sneakySigs = await sign(sneaky.draft, 2_000);
+    const refused = await submitSend(pinned, USER, user.address, sneaky.draft, sneakySigs);
+    assert.ok(!refused.ok && refused.pin?.step === "enter");
+    assert.equal(await cents(to), 0);
+
+    // The right PIN for one withdrawal doesn't cover the other, and works once.
+    const good = await prepareSend(pinned, USER, user.address, to, 500, "4821");
+    assert.ok(good.ok);
+    if (!good.ok) return;
+    assert.ok(!(await submitSend(pinned, USER, user.address, sneaky.draft, sneakySigs)).ok);
+    const sigs = await sign(good.draft, 500);
+    assert.ok((await submitSend(pinned, USER, user.address, good.draft, sigs)).ok);
+    assert.equal(await cents(to), 500);
+    assert.ok(!(await submitSend(pinned, USER, user.address, good.draft, sigs)).ok);
+    assert.equal(await cents(to), 500);
+
+    // The check itself failing refuses too.
+    const broken = { from: () => ({ select: () => ({ in: async () => ({ data: null, error: { code: "57014", message: "timeout" } }) }) }) } as unknown as Admin;
+    assert.ok(!(await prepareSend(broken, USER, user.address, to, 100, "4821")).ok);
+    assert.ok(!(await submitSend(broken, USER, user.address, sneaky.draft, sneakySigs)).ok);
+    assert.equal(await cents(to), 500);
   });
 });

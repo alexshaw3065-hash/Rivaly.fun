@@ -1,5 +1,6 @@
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { embeddedEvmAddress, type TokenCredential } from "./wallet/evm-credential";
+import { readIdentityProof, type IdentityProof } from "./withdraw-pin/proof";
 
 // Server-side verification of a Dynamic-issued JWT — never trust one just
 // because the client sent it. createRemoteJWKSet fetches Dynamic's public
@@ -65,4 +66,12 @@ export async function verifyDynamicToken(token: string): Promise<DynamicUser> {
     walletAddress: walletCredential?.address ?? null,
     evmWalletAddress: embeddedEvmAddress(verifiedCredentials),
   };
+}
+
+/**
+ * Checks Dynamic's pass for a fresh identity check (a new email code, wallet
+ * signature or Google check), not a sign-in token. Throws if it isn't one.
+ */
+export function verifyIdentityProof(token: string): Promise<IdentityProof> {
+  return readIdentityProof(token, getJwks());
 }

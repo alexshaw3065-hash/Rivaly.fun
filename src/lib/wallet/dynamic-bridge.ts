@@ -25,6 +25,17 @@ export interface BridgeWallet {
   sendBalance(args: { amount: string; toAddress: string; token?: { address: string; decimals: number } }): Promise<string | undefined>;
 }
 
+/**
+ * How this person proves it's really them, right now: a code to the email they
+ * sign in with, a signature from the outside wallet they sign in with, or
+ * their Google account. Never the Rivaly wallet, which any open phone can use.
+ */
+export interface IdentityCheck {
+  kind: "email" | "wallet" | "google";
+  /** The email address or the wallet's name. */
+  label: string;
+}
+
 export interface DynamicState {
   /** idle: not asked for yet · loading: downloading/starting · ready: signed-in state is known · failed: couldn't load. */
   load: "idle" | "loading" | "ready" | "failed";
@@ -33,6 +44,7 @@ export interface DynamicState {
   userId: string | null;
   /** Addresses on the Dynamic user's verified credentials (account-switch check). */
   credentialAddresses: string[];
+  identity: IdentityCheck | null;
 }
 
 export interface DynamicActions {
@@ -40,9 +52,17 @@ export interface DynamicActions {
   refreshAuth(): Promise<unknown>;
   refreshUser(): Promise<unknown>;
   getAuthToken(): string | undefined;
+  /** Emails a fresh code. False if it couldn't be sent. */
+  sendIdentityCode(): Promise<boolean>;
+  /** The proof for the server (lib/withdraw-pin/proof.ts), or null if the code is wrong or old. */
+  checkIdentityCode(code: string): Promise<string | null>;
+  /** The same proof from the outside wallet or Google. On phones Google leaves the page and comes back. */
+  askWalletOrGoogle(): Promise<string | null>;
+  /** A proof still held from a check moments ago: how Google's answer arrives after that trip. */
+  heldIdentityProof(): string | null;
 }
 
-const INITIAL: DynamicState = { load: "idle", loggedIn: false, wallets: [], userId: null, credentialAddresses: [] };
+const INITIAL: DynamicState = { load: "idle", loggedIn: false, wallets: [], userId: null, credentialAddresses: [], identity: null };
 let state: DynamicState = INITIAL;
 let actions: DynamicActions | null = null;
 const listeners = new Set<() => void>();
@@ -113,4 +133,8 @@ export const dynamic = {
   refreshAuth: async () => (await whenDynamicReady()).refreshAuth(),
   refreshUser: async () => (await whenDynamicReady()).refreshUser(),
   getAuthToken: () => actions?.getAuthToken(),
+  sendIdentityCode: async () => (await whenDynamicReady()).sendIdentityCode(),
+  checkIdentityCode: async (code: string) => (await whenDynamicReady()).checkIdentityCode(code),
+  askWalletOrGoogle: async () => (await whenDynamicReady()).askWalletOrGoogle(),
+  heldIdentityProof: () => actions?.heldIdentityProof() ?? null,
 };

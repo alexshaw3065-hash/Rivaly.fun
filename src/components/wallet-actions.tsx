@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useCurrentUser } from "./current-user-provider";
 import { useLiveWalletBalance } from "@/lib/wallet/use-live-balance";
 import { formatUsdc } from "@/lib/wallet/format";
 import { DepositSheet } from "./wallet/deposit-sheet";
 import { WithdrawSheet } from "./wallet/withdraw-sheet";
+import { readWithdrawResume } from "@/lib/withdraw-pin/resume";
 import { WalletSetupButton } from "./wallet/wallet-setup-button";
 
 // A live on-chain USDC balance and real deposit/withdraw flows through
@@ -24,6 +25,12 @@ export function WalletActions({
   const profile = useCurrentUser();
   const live = useLiveWalletBalance();
   const [mode, setMode] = useState<"deposit" | "withdraw" | null>(null);
+
+  // Back from confirming it's them with Google: open the withdrawal again.
+  useEffect(() => {
+    const id = window.setTimeout(() => readWithdrawResume() && setMode("withdraw"), 0);
+    return () => window.clearTimeout(id);
+  }, []);
 
   if (!live.isReal) {
     return (

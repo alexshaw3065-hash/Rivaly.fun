@@ -11,16 +11,19 @@ import {
   useIsLoggedIn,
   useRefreshAuth,
   useRefreshUser,
+  useStepUpAuthentication,
   useUserWallets,
 } from "@dynamic-labs/sdk-react-core";
-import { ChainEnum } from "@dynamic-labs/sdk-api-core";
+import { getElevatedAccessToken } from "@dynamic-labs-sdk/client";
+import { ChainEnum, ProviderEnum, type TokenScope } from "@dynamic-labs/sdk-api-core";
 import { SolanaWalletConnectors, isSolanaWallet } from "@dynamic-labs/solana";
 import { EthereumWalletConnectors, isEthereumWallet } from "@dynamic-labs/ethereum";
 import { reportWalletError, reportWalletTiming } from "@/lib/wallet/wallet-error";
 import { elysium, elysiumTestnet } from "@/lib/chain/config";
 import { elysiumWalletWanted } from "@/app/auth/elysium-wallet-action";
 import { syncEvmWalletAddress } from "@/app/auth/wallet-sync-action";
-import { publishDynamic, type BridgeWallet } from "@/lib/wallet/dynamic-bridge";
+import { publishDynamic, type BridgeWallet, type IdentityCheck } from "@/lib/wallet/dynamic-bridge";
+import { IDENTITY_SCOPE } from "@/lib/withdraw-pin/types";
 import { createClient } from "@/lib/supabase/client";
 import { bridgeDynamicSession } from "@/app/auth/dynamic-actions";
 import { prewarmDynamicAuth } from "@/app/auth/prewarm";
@@ -144,6 +147,64 @@ function DynamicAuthWatcher({ onAuthSuccess }: { onAuthSuccess: (opts?: { stayHe
   return null;
 }
 
+const IDENTITY_SCOPES = [IDENTITY_SCOPE as TokenScope];
+const heldIdentityProof = () => getElevatedAccessToken({ scope: IDENTITY_SCOPE, consume: false }) ?? null;
+
+// "Is it really you?" for an already signed-in person (the withdrawal PIN):
+// Dynamic's step-up check. It picks the way they sign in, as Dynamic's own
+// prompt does, and never the embedded Rivaly wallet. The result is a
+// short-lived token the server verifies; nothing here is trusted on its own.
+function useIdentityCheck() {
+  const { user } = useDynamicContext();
+  const wallets = useUserWallets();
+  const stepUp = useStepUpAuthentication();
+
+  const method = useMemo<(IdentityCheck & { id: string }) | null>(() => {
+    const credentials = (user?.verifiedCredentials ?? []).filter((c) => c.signInEnabled);
+    const email = credentials.find((c) => c.format === "email" && c.email);
+    if (email) return { kind: "email", label: email.email!, id: email.id };
+    const wallet = wallets.find((w) => !w.connector?.isEmbeddedWallet && credentials.some((c) => c.id === w.id));
+    if (wallet) return { kind: "wallet", label: wallet.connector?.name ?? "your wallet", id: wallet.id };
+    const google = credentials.find((c) => c.format === "oauth" && c.oauthProvider === ProviderEnum.Google);
+    return google ? { kind: "google", label: "Google", id: google.id } : null;
+  }, [user, wallets]);
+
+  // Read through a ref: the SDK's functions change on every step, and the
+  // bridge store shouldn't re-publish to the whole app each time.
+  const latest = useRef({ stepUp, method });
+  useEffect(() => {
+    latest.current = { stepUp, method };
+  });
+
+  const actions = useMemo(
+    () => ({
+      sendIdentityCode: async () => {
+        const { stepUp, method } = latest.current;
+        return method?.kind === "email" && (await stepUp.sendOtp({ credentialId: method.id })) !== null;
+      },
+      checkIdentityCode: async (code: string) => {
+        const res = await latest.current.stepUp.verifyOtp({ verificationToken: code, requestedScopes: IDENTITY_SCOPES });
+        return res ? (res.elevatedAccessToken ?? heldIdentityProof()) : null;
+      },
+      askWalletOrGoogle: async () => {
+        const { stepUp, method } = latest.current;
+        const before = heldIdentityProof();
+        if (method?.kind === "wallet") await stepUp.verifyWallet({ walletId: method.id, requestedScopes: IDENTITY_SCOPES });
+        else if (method?.kind === "google") await stepUp.verifySocial({ provider: ProviderEnum.Google, requestedScopes: IDENTITY_SCOPES });
+        // Neither call says how it went; a new token does.
+        const now = heldIdentityProof();
+        return now !== before ? now : null;
+      },
+      heldIdentityProof,
+    }),
+    [],
+  );
+  const kind = method?.kind;
+  const label = method?.label;
+  const identity = useMemo<IdentityCheck | null>(() => (kind && label ? { kind, label } : null), [kind, label]);
+  return { identity, actions };
+}
+
 // Publishes Dynamic's state to the bridge store whenever it changes. The
 // wallet objects are wrapped so the rest of the app never imports the SDK.
 function DynamicPublisher() {
@@ -152,6 +213,7 @@ function DynamicPublisher() {
   const wallets = useUserWallets();
   const refreshAuth = useRefreshAuth();
   const refreshUser = useRefreshUser();
+  const { identity, actions: identityActions } = useIdentityCheck();
 
   const bridged = useMemo<BridgeWallet[]>(
     () =>
@@ -180,15 +242,16 @@ function DynamicPublisher() {
   useEffect(() => {
     if (!sdkHasLoaded) return;
     publishDynamic(
-      { loggedIn, wallets: bridged, userId, credentialAddresses: credentials },
+      { loggedIn, wallets: bridged, userId, credentialAddresses: credentials, identity },
       {
         logOut: () => handleLogOut(),
         refreshAuth: () => refreshAuth(),
         refreshUser: () => refreshUser(),
         getAuthToken: () => getAuthToken(),
+        ...identityActions,
       },
     );
-  }, [sdkHasLoaded, loggedIn, bridged, userId, credentials, handleLogOut, refreshAuth, refreshUser]);
+  }, [sdkHasLoaded, loggedIn, bridged, userId, credentials, identity, identityActions, handleLogOut, refreshAuth, refreshUser]);
 
   return null;
 }

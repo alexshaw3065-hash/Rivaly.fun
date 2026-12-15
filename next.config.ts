@@ -20,6 +20,9 @@ const nextConfig: NextConfig = {
   experimental: {
     staleTimes: { dynamic: 30 },
   },
+  // In development Next prints every server action with its arguments. The
+  // withdrawal PIN is one of them, and a PIN is never logged.
+  logging: { serverFunctions: false },
   // Personal and utility screens stay out of search results: they're either
   // someone's own account or a form, never an answer to a search. Crawlers
   // may still follow their links (robots.ts only blocks the machinery).
