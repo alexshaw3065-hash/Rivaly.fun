@@ -429,6 +429,8 @@ const REPAIR_PAST_MS = 14 * 24 * 3600_000;
           result.withData += 1;
           await applyScores(supabase, { id: m.id as string, sport_id: m.sport_id as number }, records);
           if (records.some((r) => r.Action === "game_finalised")) result.finished.push(fixtureId);
+          // Tells the app this live score is being followed (src/lib/stuck-match.ts).
+          else await supabase.from("matches").update({ live_checked_at: new Date().toISOString() }).eq("id", m.id).eq("status", "live");
         } catch (e) {
           result.errors.push(`${fixtureId}: ${(e as Error).message}`);
         }

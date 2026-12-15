@@ -299,6 +299,7 @@ export async function pollLive(db: Db, key: string, now = Date.now()): Promise<L
         const twins = (match.alt_provider_refs ?? []).map((ref) => byRef.get(ref)).filter((t): t is BbMatch => Boolean(t));
         const r = await applyLive(db, key, match, seen, now, twins);
         out.goals += r.goals;
+        await stampChecked(db, match.id, now);
         if (r.confirmed) out.confirmedFinals += 1;
       }
     }
@@ -319,6 +320,16 @@ export async function pollLive(db: Db, key: string, now = Date.now()): Promise<L
       : // Nothing under way: sleep until just before the next kickoff (checked at least every 5 min).
         Math.max(30_000, Math.min(IDLE_MS, nextKickoff - LOOKAHEAD_MS - now));
   return out;
+}
+
+// The app hides a live match nobody has checked for 20 minutes (stuck-match.ts),
+// so say we did: at most every 4 minutes, since each write refreshes every open app.
+const STAMP_EVERY_MS = 4 * 60_000;
+const stampedAt = new Map<string, number>();
+async function stampChecked(db: Db, matchId: string, now: number): Promise<void> {
+  if (now - (stampedAt.get(matchId) ?? 0) < STAMP_EVERY_MS) return;
+  const { data, error } = await db.from("matches").update({ live_checked_at: new Date(now).toISOString() }).eq("id", matchId).eq("status", "live").select("id");
+  if (!error && (data ?? []).length > 0) stampedAt.set(matchId, now);
 }
 
 const namedAt = new Map<string, number>();

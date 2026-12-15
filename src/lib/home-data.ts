@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { mapMatchRow, MATCH_COLUMNS, type MatchRow } from "@/lib/supabase/match-mapper";
 import { mapRoomRow, ROOM_COLUMNS, ROOM_UUID_RE, type RoomRow } from "@/lib/supabase/room-mapper";
 import { scoredCompetitionIds } from "@/lib/supabase/scored-competitions";
+import { isStuckMatch } from "@/lib/stuck-match";
 import type { RoomWithMatch } from "@/lib/use-real-rooms";
 import type { Match } from "@/lib/types";
 
@@ -67,11 +68,11 @@ const load = unstable_cache(
     const soon = now + FIRST_MATCH_HOURS * 3600_000;
     const firstMatches = ((listed.data ?? []) as MatchRow[])
       .map(mapMatchRow)
-      .filter((m) => m.status === "live" || (m.status === "scheduled" && +new Date(m.kickoffAt) <= soon && +new Date(m.kickoffAt) >= now - 3 * 3600_000))
+      .filter((m) => (m.status === "live" || (m.status === "scheduled" && +new Date(m.kickoffAt) <= soon)) && !isStuckMatch(m, now))
       .slice(0, FIRST_MATCHES);
     return { rooms: firstRooms, matches: firstMatches };
   },
-  ["home-data-v2"],
+  ["home-data-v3"],
   { revalidate: 15, tags: ["home"] },
 );
 

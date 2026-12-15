@@ -145,7 +145,7 @@ export function RoomFeed({
   }
 
   const { items, isLoading } = usePublicRooms();
-  // A stuck feed (still "scheduled" hours after kick-off) stays out of discovery until its result lands.
+  // A stuck feed (see stuck-match.ts) stays out of discovery until its result lands.
   const base = useMemo(() => applyFilter(items.filter((i) => !isStuckMatch(i.match)), tab), [items, tab]);
   const filtered = useMemo(() => (extraFilter ? base.filter((i) => extraFilter(i.room, i.match)) : base), [base, extraFilter]);
   const rows = useMemo(() => filtered.slice(0, visibleCount), [filtered, visibleCount]);

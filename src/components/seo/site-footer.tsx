@@ -172,18 +172,18 @@ async function footerDataUncached(): Promise<{ rooms: { id: string; call: string
     const openList = (openRooms ?? []) as { match_id: string }[];
     const ids = [...new Set([...list.map((r) => r.match_id), ...openList.map((r) => r.match_id)])];
     if (ids.length === 0) return empty;
-    const { data: matches } = await db.from("matches").select("id, home_team, away_team, competition, status, kickoff_at").in("id", ids);
-    const byId = new Map(((matches ?? []) as { id: string; home_team: string; away_team: string; competition: string; status: string; kickoff_at: string }[]).map((m) => [m.id, m]));
+    const { data: matches } = await db.from("matches").select("id, home_team, away_team, competition, status, kickoff_at, sport_id, live_checked_at").in("id", ids);
+    const byId = new Map(((matches ?? []) as { id: string; home_team: string; away_team: string; competition: string; status: string; kickoff_at: string; sport_id: number; live_checked_at: string | null }[]).map((m) => [m.id, m]));
     const open: Record<string, number> = {};
     for (const r of openList) {
       const c = byId.get(r.match_id)?.competition;
       if (c) open[c] = (open[c] ?? 0) + 1;
     }
-    // Rooms on a stuck feed (still "scheduled" hours after kick-off) stay out, as in the app's lists.
+    // Rooms on a stuck feed (see stuck-match.ts) stay out, as in the app's lists.
     const rooms = list
       .filter((r) => {
         const m = byId.get(r.match_id);
-        return !m || !isStuckMatch({ status: m.status as "scheduled", kickoffAt: m.kickoff_at });
+        return !m || !isStuckMatch({ status: m.status as "scheduled", kickoffAt: m.kickoff_at, sportId: m.sport_id, liveCheckedAt: m.live_checked_at });
       })
       .slice(0, 6)
       .map((r) => {
