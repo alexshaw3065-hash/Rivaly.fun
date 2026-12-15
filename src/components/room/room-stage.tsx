@@ -54,12 +54,9 @@ export function RoomStage({
 }) {
   const router = useRouter();
   // Back goes where you came from inside Rivaly; straight into a room from a
-  // shared link, it goes home. A real link to "/" underneath, so a tap before
-  // the page has finished loading still works; home is prefetched so it's
-  // instant either way.
-  useEffect(() => {
-    router.prefetch("/");
-  }, [router]);
+  // shared link, it goes home. A real link to /home underneath, so a tap before
+  // the page has finished loading still works; that link also prefetches home,
+  // so it's instant either way. Never prefetch "/": that's the landing page.
   function goBack(e: MouseEvent<HTMLAnchorElement>) {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
     e.preventDefault();

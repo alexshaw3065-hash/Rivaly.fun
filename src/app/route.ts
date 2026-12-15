@@ -18,14 +18,20 @@ import { TWITTER_BASE } from "@/lib/seo";
 //   public/landing/            the script, pictures, clips and fonts
 export const dynamic = "force-static";
 
-const file = (...path: string[]) => readFileSync(join(process.cwd(), ...path), "utf8");
+// Each path is written out in full so the build packs the file with the server
+// code: a request that skips the ready-made page (one with Next's RSC header)
+// runs this on the server, and used to fail because the files weren't there.
+const readCss = () => readFileSync(join(process.cwd(), "src/landing/landing.css"), "utf8");
+const readMarkup = () => readFileSync(join(process.cwd(), "src/landing/landing.html"), "utf8");
+const readScript = () => readFileSync(join(process.cwd(), "public/landing/landing.js"), "utf8");
+
 // The files the app's sign-in and wallet kit is built into (about 1.5 MB, its
 // biggest download), read from the build so the landing page can fetch them
 // into the browser's cache ahead of "Open app" (landing.js, "Open app, warmed").
 // Not there in development, where nothing is warmed.
 function appFiles(): string {
   try {
-    const manifest = JSON.parse(file(".next", "react-loadable-manifest.json")) as Record<string, { files?: string[] }>;
+    const manifest = JSON.parse(readFileSync(join(process.cwd(), ".next/react-loadable-manifest.json"), "utf8")) as Record<string, { files?: string[] }>;
     const kit = Object.entries(manifest).find(([k]) => /dynamic-provider\.tsx -> \.\/dynamic-runtime$/.test(k));
     return (kit?.[1].files ?? []).filter((f) => /^static\/[\w./~-]+$/.test(f)).join(",");
   } catch {
@@ -36,9 +42,9 @@ function appFiles(): string {
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
 export function GET() {
-  const css = file("src", "landing", "landing.css");
-  const body = file("src", "landing", "landing.html");
-  const script = `/landing/landing.js?v=${createHash("sha256").update(file("public", "landing", "landing.js")).digest("hex").slice(0, 10)}`;
+  const css = readCss();
+  const body = readMarkup();
+  const script = `/landing/landing.js?v=${createHash("sha256").update(readScript()).digest("hex").slice(0, 10)}`;
   const title = esc(SITE_TITLE);
   const description = esc(SITE_DESCRIPTION);
   const image = siteUrl("/opengraph-image.jpg");
