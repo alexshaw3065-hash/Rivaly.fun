@@ -27,6 +27,7 @@ const GROUPS: { title: string; links: { href: string; label: string }[] }[] = [
       { href: "/docs", label: "How Rivaly works" },
       { href: "/pitch", label: "Pitch" },
       { href: "/roadmap", label: "Roadmap" },
+      { href: "/token", label: "$RIVALY" },
       { href: "/rooms", label: "Rooms" },
       { href: "/arena", label: "Arena" },
     ],
