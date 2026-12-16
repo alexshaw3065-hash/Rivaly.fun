@@ -8,6 +8,12 @@ export const TOKEN = {
   published: true as boolean,
   /** The official contract address. Null until it exists: the page then says any address is fake. */
   address: null as string | null,
+  /** When it launches (founder, 2026-12-16). The clock counts to launchAt, and the words say the same moment in UTC (3pm in Nigeria). Move them together. */
+  launchAt: "2026-12-18T14:00:00Z",
+  launchDay: "Friday 18\u00a0December",
+  launchTime: "2pm UTC",
+  /** Where it launches. */
+  venue: "Montra",
   network: "Elysium",
   supply: "1 billion",
   /** Trading fee set at launch, percent. It can be lowered later, never raised (Montra's rule). */

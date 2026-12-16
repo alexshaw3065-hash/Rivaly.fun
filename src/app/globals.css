@@ -831,6 +831,17 @@ summary {
 
 /* Pressure ticker over the chat header: drops in, drains its timer, lifts
    out. Never covers the messages — it only takes the header's place. */
+/* The launch clock's digits drop into place as they change (/token). */
+@keyframes clock-digit {
+  from { transform: translateY(-70%); }
+}
+.clock-digit {
+  animation: clock-digit var(--dur-standard) var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  .clock-digit { animation: none; }
+}
+
 @keyframes ticker-in {
   from { transform: translateY(-105%); }
   to { transform: translateY(0); }

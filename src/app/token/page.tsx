@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { Stadium } from "@/components/room/stadium";
 import { SiteFooter } from "@/components/seo/site-footer";
 import { CopyAddress } from "@/components/token/copy-address";
+import { LaunchClock } from "@/components/token/launch-clock";
 import { formatPolicyDate } from "@/lib/company";
 import { pageMeta } from "@/lib/seo";
 import { APP_HOME } from "@/lib/site";
@@ -19,7 +20,9 @@ import coin from "./coin.webp";
 
 export const metadata = pageMeta({
   title: "$RIVALY",
-  description: "$RIVALY is Rivaly's community token. What holders decide, how fees and burns work, and what the team holds.",
+  description: TOKEN.address
+    ? "$RIVALY is Rivaly's community token. What holders decide, how fees and burns work, and what the team holds."
+    : `$RIVALY, Rivaly's community token, launches ${TOKEN.launchDay} at ${TOKEN.launchTime} on ${TOKEN.venue}. What holders decide, how fees and burns work, and where the real address will be.`,
   path: "/token",
   noindex: !TOKEN.published,
 });
@@ -49,7 +52,7 @@ const BIG_MATCHES = [
 
 const PATH: { when: string; title: string; body: string }[] = [
   { when: "Now", title: "Testnet", body: "Rivaly is open for anyone to try." },
-  { when: "Next", title: "$RIVALY", body: "The token launches on Elysium." },
+  { when: "Next", title: "$RIVALY", body: `The token launches on ${TOKEN.network} on ${TOKEN.launchDay}.` },
   { when: "Then", title: "Mainnet", body: "Rivaly leaves testing, and holders cast their first vote." },
 ];
 
@@ -80,27 +83,51 @@ export default function TokenPage() {
   if (!TOKEN.published && process.env.NODE_ENV === "production") notFound();
   return (
     <main className="mx-auto min-w-0 max-w-5xl px-4 pb-12 pt-3 md:px-6 md:pt-8">
-      {/* The coin breaks the band's lower edge: the one loud object on the page. */}
-      <header className="relative mb-24 rounded-card bg-yes text-white md:mb-28">
-        <span aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-3/5 rounded-r-card bg-black/15 [clip-path:polygon(34%_0,100%_0,100%_100%,0_100%)]" />
-        <div className="relative px-5 pb-56 pt-8 md:max-w-[56%] md:px-12 md:pb-16 md:pt-16">
+      {/* The band is a match board: the token above Rivaly's seam, its launch below, and the coin across both. */}
+      <header className="relative mb-28 text-white lg:mb-24">
+        <div className="rounded-t-card bg-yes px-5 pb-16 pt-8 md:px-12 lg:pb-28 lg:pr-[44%] lg:pt-14">
           <h1 className="font-display text-[clamp(3.25rem,15vw,5.5rem)] font-extrabold leading-none tracking-[-0.03em]">{TOKEN.symbol}</h1>
-          <p className="mt-5 text-balance font-display text-title-1 font-medium">The people who play Rivaly help decide what it becomes.</p>
-          <p className="mt-4 max-w-sm text-pretty text-body-lg font-normal leading-relaxed text-white/85">
-            {TOKEN.symbol} is the community token of Rivaly, the place to predict sport against each other. {TOKEN.address ? "Live" : "Coming soon"} on {TOKEN.network}.
+          <p className="mt-4 text-balance font-display text-title-1 font-medium">The people who play Rivaly help decide what it becomes.</p>
+          <p className="mt-4 hidden max-w-sm text-pretty text-body-lg font-normal leading-relaxed text-white/85 lg:block">
+            {TOKEN.symbol} is the community token of Rivaly, the place to predict sport against each other.
           </p>
-          <a href={TELEGRAM} target="_blank" rel="noopener" className="press mt-6 inline-flex h-12 items-center rounded-control bg-white px-5 text-body font-semibold text-black">
-            {TOKEN.address ? "Join the community" : "Follow the launch"}
-          </a>
+        </div>
+        <div className="-mt-7 rounded-b-card bg-black px-5 pb-60 pt-12 [clip-path:polygon(0_28px,100%_0,100%_100%,0_100%)] md:px-12 lg:-mt-14 lg:pb-12 lg:pt-20 lg:[clip-path:polygon(0_56px,100%_0,100%_100%,0_100%)]">
+          <div className="lg:max-w-[54%]">
+            {TOKEN.address ? (
+              <p className="text-balance font-display text-title-1 font-bold">
+                Live on {TOKEN.venue}, on {TOKEN.network}
+              </p>
+            ) : (
+              <>
+                <p className="text-balance font-display text-title-1 font-bold">
+                  Launching {TOKEN.launchDay}, {TOKEN.launchTime}
+                </p>
+                <div className="mt-5">
+                  <LaunchClock at={TOKEN.launchAt} />
+                </div>
+                <p className="mt-5 max-w-sm text-pretty text-body-lg font-normal leading-relaxed text-white/80">
+                  It launches on {TOKEN.venue}, a token market on {TOKEN.network}.
+                </p>
+              </>
+            )}
+            <a href={TELEGRAM} target="_blank" rel="noopener" className="press mt-6 inline-flex h-12 items-center rounded-control bg-white px-5 text-body font-semibold text-black">
+              {TOKEN.address ? "Join the community" : "Follow the launch"}
+            </a>
+          </div>
         </div>
         <Image
           src={coin}
           alt="The $RIVALY coin, gold with Rivaly’s blue and green halves"
           priority
-          sizes="(min-width: 768px) 440px, 280px"
-          className="absolute -bottom-16 left-1/2 w-[280px] -translate-x-1/2 md:-bottom-20 md:left-auto md:right-6 md:w-[42%] md:max-w-[440px] md:translate-x-0"
+          sizes="(min-width: 1024px) 420px, 280px"
+          className="absolute -bottom-16 left-1/2 w-[280px] -translate-x-1/2 lg:bottom-auto lg:left-auto lg:right-6 lg:top-1/2 lg:w-[40%] lg:max-w-[420px] lg:-translate-y-1/2 lg:translate-x-0"
         />
       </header>
+
+      <div className="mb-20 md:mb-28">
+        <Status />
+      </div>
 
       <section aria-labelledby="t-rules" className="lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
         <div>
@@ -245,10 +272,6 @@ export default function TokenPage() {
         </div>
       </section>
 
-      <div className="mt-20 md:mt-28">
-        <Status />
-      </div>
-
       <p className="mt-12 max-w-2xl text-pretty text-label font-normal leading-relaxed text-secondary">
         Rivaly doesn&rsquo;t set or control the price of {TOKEN.symbol}. The market does, through supply and demand, and we make no promises about it. {TOKEN.symbol} is a
         community token. It isn&rsquo;t a share in Rivaly and gives no right to its revenue or profits.
@@ -259,20 +282,26 @@ export default function TokenPage() {
   );
 }
 
-/** The official address, or the plain fact that there isn't one yet. */
+/** The official address, or a red card for every copy that turns up before it. */
 function Status() {
   return (
-    <section aria-label="Official address" className="grid gap-4 md:grid-cols-2 md:items-center md:gap-16">
+    <section aria-label="Official address" className="grid gap-4 lg:grid-cols-2 lg:items-center lg:gap-16">
       {TOKEN.address ? (
         <>
           <p className="text-pretty text-body-lg font-normal leading-relaxed text-foreground">The only official address, on {TOKEN.network}. Compare every character before you buy.</p>
-          <CopyAddress address={TOKEN.address} />
+          <div data-live-token>
+            <CopyAddress address={TOKEN.address} />
+          </div>
         </>
       ) : (
         <>
-          <h2 className={H2}>One official address</h2>
+          <div className="flex items-start gap-5">
+            <span aria-hidden className="mt-1 h-16 w-11 shrink-0 rotate-[8deg] rounded-tag bg-card-red md:h-20 md:w-14" />
+            <h2 className={H2}>Don&rsquo;t trust any {TOKEN.symbol} before we launch</h2>
+          </div>
           <p className="text-pretty text-body-lg font-normal leading-relaxed text-secondary">
-            It will be published here and on @Rivaly_fun when {TOKEN.symbol} launches. Until then, any address you see is fake.
+            Until the real address is on this page, treat every {TOKEN.symbol} you see as fake. Copies using our name are already on {TOKEN.venue}, and none of them are ours. We&rsquo;ll post
+            the address here and on @Rivaly_fun right after we launch at {TOKEN.launchTime} on Friday.
           </p>
         </>
       )}
