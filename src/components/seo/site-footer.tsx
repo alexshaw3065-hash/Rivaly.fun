@@ -4,7 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { SOCIALS } from "@/lib/socials";
 import { LeagueMark } from "@/components/league-mark";
 import { isStuckMatch } from "@/lib/stuck-match";
-import { XIcon, TiktokIcon, LinkedInIcon, TelegramIcon } from "@/components/icons";
+import { XIcon, TiktokIcon, LinkedInIcon, GitHubIcon, TelegramIcon } from "@/components/icons";
 
 // The way out to everything a first-time visitor (or a search engine / AI
 // crawler) might want next, plus the one-line definition of Rivaly in plain
@@ -18,13 +18,14 @@ import { XIcon, TiktokIcon, LinkedInIcon, TelegramIcon } from "@/components/icon
 // browser, so without these a crawler's only way to a room is the sitemap.
 
 const COMPETITIONS = ["Premier League", "Champions League", "La Liga", "Serie A", "Bundesliga", "Ligue 1", "MLS", "NFL"];
-const SOCIAL_ICONS = { x: XIcon, telegram: TelegramIcon, tiktok: TiktokIcon, linkedin: LinkedInIcon } as const;
+const SOCIAL_ICONS = { x: XIcon, telegram: TelegramIcon, tiktok: TiktokIcon, linkedin: LinkedInIcon, github: GitHubIcon } as const;
 const GROUPS: { title: string; links: { href: string; label: string }[] }[] = [
   {
     title: "Rivaly",
     links: [
       { href: "/about", label: "About Rivaly" },
       { href: "/docs", label: "How Rivaly works" },
+      { href: "/pitch", label: "Pitch" },
       { href: "/roadmap", label: "Roadmap" },
       { href: "/rooms", label: "Rooms" },
       { href: "/arena", label: "Arena" },
@@ -45,6 +46,20 @@ const GROUPS: { title: string; links: { href: string; label: string }[] }[] = [
     ],
   },
 ];
+
+/** /pitch is its own document outside the app (app/pitch/route.ts), so it opens as a normal page load. */
+function FooterLink({ href, label }: { href: string; label: string }) {
+  const className = "text-label text-secondary hover:text-foreground";
+  return href === "/pitch" ? (
+    <a href={href} className={className}>
+      {label}
+    </a>
+  ) : (
+    <Link href={href} className={className}>
+      {label}
+    </Link>
+  );
+}
 
 export async function SiteFooter() {
   const { rooms, open } = await footerData();
@@ -125,9 +140,7 @@ export async function SiteFooter() {
       {/* Phones: the site links as one compact row (the grouped columns below are desktop only). */}
       <nav aria-label="Site" className="mt-10 flex flex-wrap gap-x-5 gap-y-2 border-t border-line pt-6 md:hidden">
         {GROUPS.flatMap((g) => g.links).map((l) => (
-          <Link key={l.href} href={l.href} className="text-label text-secondary hover:text-foreground">
-            {l.label}
-          </Link>
+          <FooterLink key={l.href} {...l} />
         ))}
       </nav>
       <nav aria-label="Site sections" className="mt-12 hidden grid-cols-3 gap-8 border-t border-line pt-8 md:grid">
@@ -137,9 +150,7 @@ export async function SiteFooter() {
             <ul className="mt-3 flex flex-col gap-2">
               {g.links.map((l) => (
                 <li key={l.href}>
-                  <Link href={l.href} className="text-label text-secondary hover:text-foreground">
-                    {l.label}
-                  </Link>
+                  <FooterLink {...l} />
                 </li>
               ))}
             </ul>
