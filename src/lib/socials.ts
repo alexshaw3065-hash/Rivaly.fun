@@ -6,5 +6,5 @@ export const SOCIALS = [
   { key: "telegram", label: "Telegram", href: "https://t.me/Rivaly_fun" },
   { key: "tiktok", label: "TikTok", href: "https://www.tiktok.com/@rivaly_fun" },
   { key: "linkedin", label: "LinkedIn", href: "https://www.linkedin.com/company/rivaly-fun/" },
-  { key: "github", label: "GitHub", href: "https://github.com/alexshaw3065-hash/Rivaly.fun" },
+  { key: "github", label: "GitHub", href: "https://github.com/viktorishim/Rivaly.fun" },
 ] as const;

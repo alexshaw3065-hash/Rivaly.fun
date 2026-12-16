@@ -149,7 +149,7 @@ contracts/        RivalyRooms and RivalyTransfers (Solidity), tests and deploy s
 docs/             README assets
 ```
 
-The Solana version of Rivaly (the earlier beta) is kept at the git tag [`solana-archive`](https://github.com/alexshaw3065-hash/Rivaly.fun/tree/solana-archive).
+The Solana version of Rivaly (the earlier beta) is kept at the git tag [`solana-archive`](https://github.com/viktorishim/Rivaly.fun/tree/solana-archive).
 
 ## Roadmap
 
