@@ -251,8 +251,7 @@ export default function TokenPage() {
 
       <p className="mt-12 max-w-2xl text-pretty text-label font-normal leading-relaxed text-secondary">
         Rivaly doesn&rsquo;t set or control the price of {TOKEN.symbol}. The market does, through supply and demand, and we make no promises about it. {TOKEN.symbol} is a
-        community token. It isn&rsquo;t a share in Rivaly and gives no right to its revenue or profits. Plans can change, and nothing
-        here is financial advice. For adults only.
+        community token. It isn&rsquo;t a share in Rivaly and gives no right to its revenue or profits.
       </p>
 
       <SiteFooter />
