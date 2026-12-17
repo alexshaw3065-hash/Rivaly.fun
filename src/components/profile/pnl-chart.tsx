@@ -8,9 +8,8 @@ import { useId, useMemo, useRef, useState, type PointerEvent } from "react";
 // plain time axis, two rooms settling minutes apart after a quiet week were
 // crushed into a spike at the right edge. Dragging still reads each date.
 // The figure is what you made in the chosen period; drag along the line to
-// read any point. Engagement mechanism #7 (investment): a record that grows
-// with every room you play is a reason to come back — and a loss reads as one
-// step on a longer line, never as a verdict.
+// read any point. A loss reads as one step on a longer line, never as a
+// verdict.
 
 export interface PnlPoint {
   at: number;

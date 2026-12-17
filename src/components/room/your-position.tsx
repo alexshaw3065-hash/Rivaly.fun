@@ -14,8 +14,7 @@ import { SharePositionButton } from "./share-position";
 // the chat input (the team picked this over a card beneath the chat,
 // 2026-09-29): one line, tap for the details.
 //
-// Engagement mechanisms (rivaly-engagement-psychology): #2 anticipation —
-// your potential win moving as the pot fills; #6 "money at play".
+// Your potential win moves as the pool fills.
 
 export interface PositionProps {
   side: EntrySide;

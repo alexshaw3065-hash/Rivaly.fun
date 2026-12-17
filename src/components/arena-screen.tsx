@@ -17,9 +17,8 @@ const tabs: { id: ArenaTab; label: string }[] = [
   { id: "leaderboard", label: "Leaderboard" },
 ];
 
-// The fourth nav tab (formerly "Following") — see the Arena implementation
-// plan for the full research/scope rationale. Feed is the social/FOMO
-// engine (Global/Following toggle inside arena-feed.tsx), Leagues is
+// The fourth nav tab (formerly "Following"). Feed is the social feed
+// (Global/Following toggle inside arena-feed.tsx), Leagues is
 // points-only FPL-style standings, Leaderboard is a podium (top 3) plus a
 // ranked list. No page title, no per-tab hint copy, matching the same call
 // already made on Rooms — the tabs speak for themselves. The online-rivals

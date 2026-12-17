@@ -7,8 +7,8 @@ import { CompanyTabs } from "./company-tabs";
 import { CheckCircleIcon, ChevronRightIcon, HeartIcon, InfoCircleIcon, MailIcon, PAGE_ICONS } from "./company-icons";
 
 // The one layout every company page uses — About, How it works, Support,
-// Responsible play, Terms, Privacy — so they read as one help center, the way
-// Polymarket's does: a branded header band with breadcrumbs, a contents list
+// Responsible play, Terms, Privacy — so they read as one help center: a
+// branded header band with breadcrumbs, a contents list
 // (sticky beside the text on desktop, folded at the top on a phone),
 // numbered, linkable sections, real bullets, call-outs for what matters, and
 // cards to the rest of the help center at the bottom. All server rendered:
@@ -134,7 +134,7 @@ export function CompanyPage({
   );
 }
 
-/** Cards to the rest of the help center — Polymarket's collection cards. */
+/** Cards linking to the rest of the help center. */
 export function HelpCards({ exclude, className = "" }: { exclude?: string; className?: string }) {
   return (
     <ul className={`grid gap-3 sm:grid-cols-2 lg:grid-cols-3 ${className}`}>

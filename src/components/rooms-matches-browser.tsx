@@ -12,8 +12,7 @@ import { Button } from "./ui/button";
 import { FilterIcon } from "./icons";
 import type { Room, Match } from "@/lib/types";
 
-// The [filter icon][Rooms][Matches] content-type switcher, per the
-// our FOMO reference (their filter-icon-leading Tokens/Perps row).
+// The [filter icon][Rooms][Matches] content-type switcher.
 // Home-only (by design — Search stays a plain search, see
 // search/page.tsx) so the league-filtering behavior only lives in one
 // place. `selectedLeagues` is still owned by the parent rather than this

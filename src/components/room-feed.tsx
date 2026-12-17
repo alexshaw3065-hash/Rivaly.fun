@@ -12,17 +12,14 @@ import { Chip } from "./ui/controls";
 import { Button } from "./ui/button";
 import type { Match } from "@/lib/types";
 
-// Six, not five — matches our Polymarket reference (their Browse
-// row is New/Trending/Popular/Liquid/Ending Soon/Competitive), but every
-// label and signal here is Rivaly's own rather than a straight port: no
-// "Liquid" (that's a trading-pair concept, not a prediction-room one).
+// Six tabs, each with its own signal. There's no "Liquid" tab: that's a
+// trading idea, not a prediction-room one.
 // "Big pools" takes over what Trending used to mean (sort by pool size);
 // Trending itself becomes momentum (recent joins relative to room size) —
 // the same signal explodingRooms() uses for Home's hero carousel, so
 // "trending" means the same thing everywhere in the app. "Too close to
-// call" is Rivaly's answer to Polymarket's "Competitive": the rooms where
-// the Yes/No split is nearest 50/50 — the ones that best embody "who
-// thinks differently than you," not just a copy of a finance concept.
+// call" lists the rooms where the Yes/No split is nearest 50/50 — the ones
+// that best show "who thinks differently than you".
 export type FilterTab =
   | "trending"
   | "new"
@@ -76,7 +73,7 @@ function applyFilter(items: RoomWithMatch[], tab: FilterTab): RoomWithMatch[] {
   }
 }
 
-// Infinite-scroll pattern per the Polymarket reference: keep appending pages
+// Infinite scroll: keep appending pages
 // on scroll (IntersectionObserver on a sentinel, not a "load more" click),
 // and end in a real closing moment once the (finite) real rooms run out —
 // brand mark + "Back to top" — rather than looping forever.
@@ -92,8 +89,8 @@ function applyFilter(items: RoomWithMatch[], tab: FilterTab): RoomWithMatch[] {
 // Search's advanced-search/wishlist icons on desktop — the caller owns any
 // responsive visibility on the node it passes in (see search/page.tsx).
 // Controlled/uncontrolled hybrid: pass `tab` + `onTabChange` when a caller
-// wants to drive the filter with its own UI (Rooms > Discover's pump.fun-
-// style pill + dropdown, which needs `hideChips` too, since it replaces
+// wants to drive the filter with its own UI (Rooms > Discover's
+// pill + dropdown, which needs `hideChips` too, since it replaces
 // this row entirely instead of sitting next to it). Every other caller
 // (Search, Home) keeps the plain uncontrolled chip row, untouched.
 //

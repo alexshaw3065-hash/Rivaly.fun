@@ -25,11 +25,10 @@ const MAX_FLOATS = 14;
 // The top of the room: the stadium, the scoreboard, the call, and who made
 // it. The stadium is the atmosphere; this is the structure over it.
 //
-// A goal is the one loud moment (engagement mechanism #3, goal euphoria —
-// our engagement design notes): when the score goes up, the
+// A goal is the one loud moment: when the score goes up, the
 // scoring side's stand floods with light, a GOAL banner sweeps across and
-// the phone buzzes. Reactions sent in chat float up over the stadium
-// (mechanism #4, collective effervescence) — only ever real ones.
+// the phone buzzes. Reactions sent in chat float up over the stadium,
+// only ever real ones.
 //
 // The stadium race (room-race.ts): each end of the room climbs as its
 // backers chat; the first to break through takes the stadium — its fans hold

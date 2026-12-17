@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 // $RIVALY buy bot: posts every buy of the token into the Telegram group's
-// Buys topic as Ref, in the same plain shape as Gloam's (founder, 2026-12-17):
+// Buys topic as Ref, in a plain shape:
 // amount, rough dollars, short buyer, price, market cap, tx and chart links.
 //
 // Reads Montra's own trade feed (api.montramarkets.xyz), which already decodes
@@ -93,7 +93,7 @@ export function usd(n: number): string {
   return `$${n.toPrecision(2)}`;
 }
 
-/** A price as Gloam shows it: four significant figures, $0.2876 · $0.0001748 */
+/** A price to four significant figures, $0.2876 · $0.0001748 */
 export function price(n: number): string {
   if (n >= 1) return `$${n.toFixed(2)}`;
   if (!(n > 0)) return "$0";

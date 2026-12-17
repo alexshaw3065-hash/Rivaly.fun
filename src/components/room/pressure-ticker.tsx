@@ -13,8 +13,8 @@ import { ROOM_TAB_EVENT, announceChatActivity } from "./room-tabs-event";
 // the header's place and nothing else — the messages never move or hide.
 // Tap it for the momentum chart. Live matches only, one per real spell.
 //
-// Engagement mechanism #2 (anticipation): the pressure before a goal is the
-// tension itself, and it lands while the room's rivals care most.
+// The pressure before a goal is the tension itself, and it shows while the
+// room's rivals care most.
 
 const SHOW_MS = 7000;
 const FRESH_S = 90;

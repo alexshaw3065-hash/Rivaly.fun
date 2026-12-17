@@ -1,8 +1,8 @@
 # Rivaly contracts: specification
 
-Status: **draft for the founder's approval** (Phase 1 of the Elysium move). No code is written until this is approved. Where code and this document ever disagree, the code is wrong.
+Status: **live on the Elysium testnet** (see [DEPLOYMENTS.md](DEPLOYMENTS.md)). This document is the intended behaviour: where the code and this document ever disagree, the code is wrong.
 
-Chain: Elysium (testnet 99801, later mainnet 99901). Token: USDC, 6 decimals. Solidity 0.8.x (exact version pinned in Phase 2), EVM `cancun`, OpenZeppelin v5, built and tested with Foundry.
+Chain: Elysium (testnet 99801, later mainnet 99901). Token: USDC, 6 decimals. Solidity 0.8.30, EVM `cancun`, OpenZeppelin v5, built and tested with Foundry.
 
 ---
 
@@ -52,7 +52,7 @@ The relayer, resolver and owner must be three different addresses, and none can 
 | `MAX_LOCK_AHEAD` | 180 days | How far ahead stakes can close, counted from when the room opens. |
 | `MIN_EXPIRY_AFTER_LOCK` | 1 day | A room can't expire before the match has had time to finish. |
 | `MAX_EXPIRY_AFTER_LOCK` | 21 days | The longest a stake can wait for a result. The app uses 14. |
-| `CORRECTION_WINDOW` | 30 minutes | Decision D3. |
+| `CORRECTION_WINDOW` | 30 minutes | Long enough to catch and fix a wrong result before anyone is paid. |
 
 The token (USDC, or Test USDC on testnet) and Permit2 addresses are set once in the constructor and can never change. The constructor checks that the token has 6 decimals and that Permit2 has code.
 
@@ -306,7 +306,7 @@ Send witness)Send(address to)TokenPermissions(address token,uint256 amount)
 
 It has no owner, no settings and no other functions.
 
-## 9. `TestUSDC` (testnet only, Decision D1)
+## 9. `TestUSDC` (testnet only)
 
 - An ERC-20 with EIP-2612 `permit` and 6 decimals, named "Test USDC" (`tUSDC`).
 - Only its owner can `mint` (the deployer, then the welcome wallet for sign-up grants).
@@ -378,7 +378,7 @@ Plus two more:
 - **No adding to a stake, and no leaving after joining.** Both match the app today.
 - **No on-chain result oracle.** Results come from Rivaly's server through the resolver key, with the correction window as the safety net. Permissionless result proofs are listed as later work in the plan.
 
-## 14. What the app must do (Phases 4–5)
+## 14. What the app must do
 
 - **Record stakes in chain order.** The app must sort by the `seq` from each `Staked` event, so its own `planSettlement` picks the same winner for the rounding leftover.
 - **Watch every `Resolved` event against the database.** If they disagree, alert at once, so the owner can correct the result inside the 30 minutes.
@@ -395,19 +395,19 @@ Plus two more:
 - **Use the kick-off time as the room's `lockAt`**, and kick-off plus 14 days as `expiresAt`, as the Solana code does.
   - A postponed or cancelled match is voided by the resolver, as `resolve.ts` already does.
   - For a room that already exists, read `lockAt` from the chain. If a match's kick-off moves, the room still locks at the time it was opened with.
-- **Rooms open per host** (20 today) only existed because each Solana room cost the escrow rent. On Elysium there's no rent, so that limit can be revisited in Phase 4. It is the app's rule, not the contract's.
+- **Rooms open per host** (20 today) only existed because each Solana room cost the escrow rent. On Elysium there's no rent, so that limit can be revisited. It is the app's rule, not the contract's.
 - **Keep the relayer and resolver funded.** Alert when either runs low on HYPE.
 
 ---
 
-## 15. Decisions (founder, 2026-12-07)
+## 15. Design decisions
 
-1. **Host earnings are paid on chain.** The amounts are public against the host's wallet address, never their name. /privacy says so (Phase 5 copy).
+1. **Host earnings are paid on chain.** The amounts are public against the host's wallet address, never their name. The privacy policy says so.
 2. **No limit on room size**, as in the app today. Settlement runs in steps, so any size works (6.6).
 3. **Testnet limits match the app:**
    - $1 minimum and a $1m sanity cap per stake;
    - no pool or total cap;
    - the server keeps each room's own limits and the Admin cap.
 
-   Mainnet caps are set at the audit gate (§3).
-4. **Still to confirm:** the one-time USDC permit to Permit2 has no amount limit. This is the Permit2 standard and my recommendation. Every stake and send still needs its own fresh signature, so the permit alone can't move anyone's money.
+   Mainnet caps are set before mainnet launch, after the security audit (§3).
+4. **The one-time USDC permit to Permit2 has no amount limit.** This is the Permit2 standard. Every stake and send still needs its own fresh signature, so the permit alone can't move anyone's money.

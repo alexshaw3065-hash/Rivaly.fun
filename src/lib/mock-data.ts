@@ -189,8 +189,7 @@ export function topRivals(count: number): Profile[] {
 }
 
 // All-time career leaders (totalWinningsCents), not the weekly-style P/L
-// topRivals uses — a genuinely different ranking, per the FOMO "Hall of
-// Fame" reference (distinct from "Weekly Top Trades").
+// topRivals uses — a genuinely different, all-time ranking.
 export function goatedRivals(count: number): Profile[] {
   return [...profiles].sort((a, b) => b.totalWinningsCents - a.totalWinningsCents).slice(0, count);
 }
@@ -464,11 +463,8 @@ export function buildArenaFeed(): ArenaFeedItem[] {
 }
 
 // Home's "Top rivals" row: people you actually follow, sorted by career
-// winnings so the biggest results surface first. Engagement-psychology
-// mechanism #5 (social identity/rivalry — see
-// our engagement design notes): in-group favoritism
-// (rooting for people you actually follow) is a stronger, more consistent
-// pull than an anonymous global ranking. Empty on purpose for accounts
+// winnings so the biggest results surface first. People you actually
+// follow mean more than an anonymous global ranking. Empty on purpose for accounts
 // that follow no one — no fabricated filler profiles.
 export function followedTopRivals(count: number): Profile[] {
   const followed = new Set(followedProfileIds());
@@ -494,8 +490,7 @@ export function currentStreak(profileId: string): number {
 // now (3+ in a row) — deliberately global, not scoped to who you follow,
 // by design ("Goated" is a hall-of-fame moment worth seeing
 // regardless of your follow list, unlike Top Rivals' in-group framing).
-// Engagement-psychology mechanism #6 (loss aversion & streaks — see
-// our engagement design notes): a visible hot streak is
+// A visible hot streak is
 // what makes someone worth watching or challenging right now. Real,
 // derived from settled entries — empty when nobody clears the bar.
 const GOATED_STREAK_THRESHOLD = 3;

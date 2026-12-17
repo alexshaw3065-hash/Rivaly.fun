@@ -44,8 +44,7 @@ import { siteUrl } from "@/lib/site";
 // spinner reads slower than it is; naming what's actually happening
 // (verifying, then the account, then the wallet) gives the same wait
 // something to say instead of nothing. Capped at 3 phrases — this is a
-// utility wait, not a moment to perform on (see rivaly-engagement-
-// psychology's SportyBet note: remove friction, don't decorate it).
+// utility wait, not a moment to perform on: remove friction, don't decorate it.
 const BRIDGING_PHRASES = ["Verifying your login…", "Setting up your account…", "Almost there…"];
 
 // Real hang found via a real signup recording: with no timeout, a stalled

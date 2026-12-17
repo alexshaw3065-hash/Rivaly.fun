@@ -9,8 +9,8 @@ import type { EntrySide } from "@/lib/types";
 import { RivalCharacter } from "../rival-character";
 
 // Everyone in the room, from tapping the faces under the pool: both sides,
-// biggest stake first, each a real person you can open. Named rivals and
-// their money rather than a count (engagement mechanism #5, social identity).
+// biggest stake first, each a real person you can open: named rivals and
+// their stakes rather than a count.
 
 const SIDES = {
   yes: { label: "YES", color: "var(--yes)" },

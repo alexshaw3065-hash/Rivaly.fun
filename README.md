@@ -53,12 +53,7 @@ But the products built for it make you do it alone:
 
 Rivaly is a **public testnet on Elysium**. Balances are test USDC with no cash value: new accounts start with $5, and the [faucet](https://www.rivaly.fun/faucet) gives more.
 
-From the earlier beta (on Solana devnet, before the move to Elysium in December 2026):
-- **77** unique users. In a single game week: **300+ predictions** across **73 rooms**.
-- **96%** of rooms attracted someone on the opposite side.
-- **74%** of users created a room themselves.
-- **82%** of surveyed users say predicting in a room beats predicting alone.
-- Every room settled **automatically** from official match data, across football (Premier League, Champions League, La Liga, Bundesliga, Serie A, Ligue 1, MLS) and the NFL.
+Rooms cover football (Premier League, Champions League, La Liga, Bundesliga, Serie A, Ligue 1 and MLS) and the NFL. Every room settles automatically from official match data.
 
 ## Architecture
 
@@ -129,7 +124,7 @@ A stake is a signed message naming the room, the side, the amount and the room's
 | Resolver (Rivaly server) | Post results from official match data | Make a result payable before its 30-minute window ends |
 | Owner | Settings within fixed limits, pause new stakes, correct a result once inside its window | Move a room's money, stop payouts or refunds, upgrade the contract. Moves to a multisig before mainnet |
 
-**What it doesn't do yet:** decide results. Rivaly's server posts them from official match data. The contract hasn't been audited; that happens before mainnet.
+**Known limits:** the contract doesn't decide results itself. Rivaly's server posts them from official match data, and the 30-minute window above is the safeguard. This is a testnet: an independent security audit comes before mainnet.
 
 ## Quality
 
@@ -160,7 +155,7 @@ The Solana version of Rivaly (the earlier beta) is kept at the git tag [`solana-
 
 ## Security
 
-Secrets (the database service key, the relayer, resolver and welcome-wallet keys, API tokens) live only in the hosting providers' environment settings and are never committed. To report a vulnerability, email **support@rivaly.fun** rather than opening a public issue.
+Secrets (the database service key, the relayer, resolver and welcome-wallet keys, API tokens) live only in the hosting providers' environment settings and are never committed. To report a vulnerability, see [SECURITY.md](SECURITY.md): email **support@rivaly.fun** rather than opening a public issue.
 
 ## Licence
 

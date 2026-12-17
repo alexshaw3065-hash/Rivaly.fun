@@ -45,10 +45,9 @@ interface Face {
 // list around; they wait behind a "3 new · 1 goal" pill. It ends ("caught
 // up") rather than looping.
 //
-// Engagement mechanisms (rivaly-engagement-psychology): #1 variable reward —
-// the ranked mix never lands in a predictable order, and each session
-// reshuffles; #5 rivalry — head-to-head rivals rank highest; #9 social
-// proof — what's drawing reactions right now rises.
+// How the feed is ranked: the mix is reshuffled on each visit so it stays
+// fresh, head-to-head rivals rank highest, and posts drawing reactions right
+// now rise.
 /** `tabs`: the Arena's tab row, drawn at the top of the feed's pinned header. */
 export function ArenaFeed({ tabs }: { tabs?: React.ReactNode } = {}) {
   const me = useCurrentUser();

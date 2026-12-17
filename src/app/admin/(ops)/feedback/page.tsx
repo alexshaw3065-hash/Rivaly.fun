@@ -6,7 +6,7 @@ import { CopyButton } from "@/components/admin/admin-forms";
 import { QUESTIONS } from "@/lib/tester-feedback";
 import { siteUrl } from "@/lib/site";
 
-// Testers' feedback (founder, 2026-12-13): one link for everyone,
+// Testers' feedback: one link for everyone,
 // rivaly.fun/feedback. Anyone signed in can answer once and gives a Telegram
 // username; reward only usernames in the testers' group. Each answer says
 // whether its username is on the testers list and whether another account

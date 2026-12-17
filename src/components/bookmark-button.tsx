@@ -3,7 +3,7 @@
 import { useSavedItems, toggleSaved, isSaved, type SavedItemType } from "@/lib/use-saved-items";
 import { BookmarkIcon } from "./icons";
 
-// The save/wishlist affordance seen on every Polymarket card — bare mark,
+// The save button on room and match cards: a bare mark,
 // no filled tile, matches the rest of the app's icon-free-by-default
 // language (see top-bar-icons.tsx for the same drawing convention).
 // Generic over type so the same button works for rooms, matches, and

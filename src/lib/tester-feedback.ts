@@ -1,4 +1,4 @@
-// The testers' feedback questions (founder, 2026-12-13). One link for everyone,
+// The testers' feedback questions. One link for everyone,
 // rivaly.fun/feedback: anyone signed in can answer once and gives their Telegram
 // username. Only usernames in the testers' Telegram group get a reward, checked
 // by hand in Admin → Tester feedback (supabase tester_responses).

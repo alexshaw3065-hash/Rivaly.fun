@@ -21,8 +21,7 @@ const FACES = 3;
 // The pool: a ring split between the two sides with the pot in the middle,
 // each side's money, share and backers either side of it, the faces behind
 // the biggest stakes (tap for everyone in the room), and — on a phone, while stakes are open — the way in.
-// Named people and their money, not a percentage table (engagement mechanism
-// #5, social identity/rivalry). After the result, the winning side lights up.
+// Named people and their stakes, not a percentage table. After the result, the winning side lights up.
 export function SideStands({
   yesCents,
   noCents,

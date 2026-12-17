@@ -50,7 +50,7 @@ function MascotMoods() {
 
 // ── Logo polish candidates (not live) ─────────────────────────────────
 // The X profile picture: the mark in white on the deep-blue tile, the same art
-// as app/icon.svg. Options for the header, at the size Polymarket's sits at.
+// as app/icon.svg. Options for the header, at its real size.
 
 function LogoTile({ size }: { size: number }) {
   const id = `tile${useId().replace(/[^a-zA-Z0-9]/g, "")}`;

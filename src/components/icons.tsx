@@ -1,5 +1,4 @@
-// Hand-drawn, not pulled from an icon pack — see anti-slop-design-law.md on
-// generic outline icons. Bare marks, no filled tile behind them. Shared
+// Hand-drawn, not pulled from an icon pack. Bare marks, no filled tile behind them. Shared
 // across top-bar-icons.tsx, search-bar-row.tsx, and bookmark-button.tsx so
 // the same glyph doesn't get redrawn slightly differently in each place.
 

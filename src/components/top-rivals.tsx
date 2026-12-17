@@ -17,13 +17,11 @@ import { Card, Skeleton } from "./ui/surfaces";
 //   Hall of fame — all-time profit (top_earners)
 // All real data (public, settled rooms only). A group with nobody in it yet
 // simply doesn't show; with nobody anywhere, the row says so and invites the
-// first room. Never sample people. FOMO-style cards;
+// first room. Never sample people. Story-style cards;
 // tapping one pauses the row and opens the story beneath it.
 //
-// Engagement mechanisms:
-// #5 social identity/rivalry — named people, not an anonymous ranking;
-// #6 streaks — Goated makes a hot run visible; #9 social proof — specific,
-// recent wins by people like you.
+// Named people, not an anonymous ranking: Goated shows a hot run, and the
+// wins are specific and recent.
 interface TopWin {
   userId: string;
   username: string;
@@ -188,7 +186,7 @@ function buildItems(wins: TopWin[], streaks: Streak[], earners: Earner[]): Rival
 }
 
 // `variant="rail"`: the same rivals as a vertical list for Home's right-hand
-// column on wide screens (like Polymarket's "Hot topics") — same people, same
+// column on wide screens — same people, same
 // tap-to-open story; only the shape changes.
 export function TopRivals({ variant = "row" }: { variant?: "row" | "rail" } = {}) {
   const { wins, streaks, earners, isLoading } = useBoards();

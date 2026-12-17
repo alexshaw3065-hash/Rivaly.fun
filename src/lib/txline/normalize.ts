@@ -48,7 +48,7 @@ const NOTABLE_ACTIONS = new Set([
   "high_danger_possession",
   "possession",
   // Live-only tension: a big chance, a possible penalty / VAR / red card —
-  // the beat before the outcome (engagement mechanism #2).
+  // the beat before the outcome.
   "possible",
   "additional_time",
   // Match-day facts for the room's Overview and kits.

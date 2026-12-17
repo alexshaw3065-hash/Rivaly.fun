@@ -17,11 +17,9 @@ import { SharePositionSheet } from "./share-position";
 // you lost, your refund — or, if you sat it out, what the winners made.
 // Once per room per device; the inline RoomResult card stays on the page.
 //
-// Engagement mechanisms (rivaly-engagement-psychology): #3 rare moments —
-// a win is the loudest beat in the product, so it gets the one reveal;
-// #6 loss aversion framed kindly — a loss shows the real result and a
-// rematch, never a taunt; #9 FOMO — the "you missed this" line is a real
-// number from this room's pool, never an invented one.
+// A win is the loudest moment in the product, so it gets the one reveal.
+// A loss shows the real result and a rematch, never a taunt. The "you missed
+// this" line is a real number from this room's pool, never an invented one.
 
 const SIDE_COLOR = { yes: "var(--yes-ink)", no: "var(--no-ink)" } as const;
 const EVENT = "rivaly-result-seen";

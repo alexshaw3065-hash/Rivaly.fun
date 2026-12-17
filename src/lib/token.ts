@@ -4,11 +4,11 @@
 
 export const TOKEN = {
   symbol: "$RIVALY",
-  /** The page is public (founder, 2026-12-16). False makes it a 404 on the public site. */
+  /** The page is public. False makes it a 404 on the public site. */
   published: true as boolean,
   /** The official contract address. Null until it exists: the page then says any address is fake. */
   address: null as string | null,
-  /** When it launches (founder, 2026-12-16). The clock counts to launchAt, and the words say the same moment in UTC (3pm in Nigeria). Move them together. */
+  /** When it launches. The clock counts to launchAt, and the words say the same moment in UTC. Move them together. */
   launchAt: "2026-12-18T14:00:00Z",
   launchDay: "Friday 18\u00a0December",
   launchTime: "2pm UTC",

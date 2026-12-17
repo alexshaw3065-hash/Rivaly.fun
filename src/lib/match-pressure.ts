@@ -4,8 +4,8 @@
 // All from TxLINE's danger / high-danger possession states and goals (see
 // match-stats.ts momentum()). Pure — tested in match-pressure.test.ts.
 //
-// Engagement mechanisms #2 (anticipation — the pressure before a goal is the
-// tension itself) and #9 (a match story to retell, and to argue about).
+// The pressure before a goal is the tension itself, and it gives fans a match
+// story to retell and argue about.
 
 import { momentum, type MomentumBar } from "./match-stats.ts";
 import type { EventRow } from "./match-timeline";

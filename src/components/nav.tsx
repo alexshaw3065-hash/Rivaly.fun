@@ -31,8 +31,8 @@ import { joinOnline } from "@/lib/online-presence";
 // audience is mobile, so
 // mobile keeps its own top bar + bottom tab bar (the one-handed pattern the
 // research calls for) untouched, while desktop gets a collapsible left
-// sidebar + top header (sidebar.tsx, desktop-header.tsx) per the team's
-// Polymarket-style direction — not a squeezed-down version of the mobile bar.
+// sidebar + top header (sidebar.tsx, desktop-header.tsx), not a squeezed-down
+// version of the mobile bar.
 
 // Wallet's balance/deposit/withdraw now lives on Profile too (see
 // profile-pnl.tsx), so the bottom-nav slot points there instead of at the
@@ -42,7 +42,7 @@ import { joinOnline } from "@/lib/online-presence";
 // signed in is real (useCurrentUser()), not a hardcoded stand-in — signed
 // out, it points at /login instead of a profile that doesn't exist yet.
 //
-// Icon over label, Polymarket-style. Rooms wears the Rivaly mark — rooms are
+// Icon over label. Rooms wears the Rivaly mark — rooms are
 // the product — greyed until active, full brand colour when it is. Arena is
 // the Colosseum: where rivals meet in front of a crowd.
 type TabKey = "home" | "search" | "rooms" | "arena" | "me";

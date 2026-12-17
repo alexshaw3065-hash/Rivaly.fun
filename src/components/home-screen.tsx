@@ -44,7 +44,7 @@ function HomeBody({ footer }: { footer?: React.ReactNode }) {
   const [selectedLeagues, setSelectedLeagues] = useState<string[]>([]);
 
   return (
-    // Wide screens (xl): a wider page with Polymarket's shape — Exploding now
+    // Wide screens (xl): a wider, two-column page — Exploding now
     // beside a right-hand column of Top rivals, the room grid full width below.
     // Phones, tablets and laptops keep the single column exactly as before.
     <main className="mx-auto min-w-0 max-w-5xl px-4 pb-6 pt-3 md:px-6 md:pt-6 xl:max-w-[1200px]">
