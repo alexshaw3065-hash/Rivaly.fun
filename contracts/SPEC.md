@@ -80,7 +80,7 @@ Caps only apply to **new** stakes. Lowering a cap never touches money already in
   - the largest stake and largest pool were both $2,000;
   - the median stake is $10.
 
-So on testnet the contract matches the app: $1 minimum, the same $1m sanity cap, no limit on pool or room size. The server keeps enforcing each room's own min/max and the Admin cap, as it does today; the contract is the backstop. The pool and total caps exist so mainnet can start tight. They get set at the audit gate (Phase 8).
+So on testnet the contract matches the app: $1 minimum, the same $1m sanity cap, no limit on pool or room size. The server keeps enforcing each room's own min/max and the Admin cap, as it does today; the contract is the backstop. The pool and total caps exist so mainnet can start tight.
 
 ---
 
@@ -409,5 +409,5 @@ Plus two more:
    - no pool or total cap;
    - the server keeps each room's own limits and the Admin cap.
 
-   Mainnet caps are set before mainnet launch, after the security audit (§3).
+   Mainnet caps are set when mainnet launches (§3).
 4. **The one-time USDC permit to Permit2 has no amount limit.** This is the Permit2 standard. Every stake and send still needs its own fresh signature, so the permit alone can't move anyone's money.

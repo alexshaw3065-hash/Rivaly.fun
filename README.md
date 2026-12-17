@@ -124,7 +124,7 @@ A stake is a signed message naming the room, the side, the amount and the room's
 | Resolver (Rivaly server) | Post results from official match data | Make a result payable before its 30-minute window ends |
 | Owner | Settings within fixed limits, pause new stakes, correct a result once inside its window | Move a room's money, stop payouts or refunds, upgrade the contract. Moves to a multisig before mainnet |
 
-**Known limits:** the contract doesn't decide results itself. Rivaly's server posts them from official match data, and the 30-minute window above is the safeguard. This is a testnet: an independent security audit comes before mainnet.
+**Known limits:** the contract doesn't decide results itself. Rivaly's server posts them from official match data, and the 30-minute window above is the safeguard. An independent security audit of the contracts is planned.
 
 ## Quality
 
@@ -148,7 +148,8 @@ The Solana version of Rivaly (the earlier beta) is kept at the git tag [`solana-
 
 ## Roadmap
 
-- **Mainnet:** an audit of the contracts, then the owner key moves to a multisig.
+- **Mainnet:** real USDC, starting with tight limits on stakes and rooms.
+- **Security:** an independent audit of the contracts, and the owner key moves to a multisig.
 - **Results:** move from server-posted to a decentralised oracle.
 - **Local payments:** cards and mobile money in, USDC underneath, invisible to fans.
 - **As liquidity grows:** in-play windows and peer-to-peer cash-out (sell your side to another fan, never to the house).

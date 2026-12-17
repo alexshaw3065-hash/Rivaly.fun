@@ -27,4 +27,4 @@ We will reply within three working days, keep you updated while we fix it, and c
 
 ## Where things stand
 
-Rivaly is a public testnet. Balances are test USDC with no cash value. An independent security audit of the contracts comes before mainnet. The design, the rules the contracts enforce and the keys that control them are described in [`contracts/SPEC.md`](contracts/SPEC.md).
+Rivaly is a public testnet. Balances are test USDC with no cash value. An independent security audit of the contracts is planned. The design, the rules the contracts enforce and the keys that control them are described in [`contracts/SPEC.md`](contracts/SPEC.md).
