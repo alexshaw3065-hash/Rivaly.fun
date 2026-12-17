@@ -131,8 +131,13 @@ export function formatBuy(trade: Trade, card: Card): string {
 }
 
 export function formatPost(buys: Trade[], card: Card): string {
-  const chart = card.dexscreener?.url ?? `https://dexscreener.com/elysium/${card.address}`;
-  const links = `\nChart: <a href="${chart}">DEX Screener</a> · <a href="https://montramarkets.xyz/token/${card.address}">Buy on Montra</a>`;
+  // DEX Screener only once it has picked the token up (Montra's card says so);
+  // until then Montra's own page is the chart.
+  const montra = `https://montramarkets.xyz/token/${card.address}`;
+  const dex = card.dexscreener?.url;
+  const links = dex
+    ? `\nChart: <a href="${dex}">DEX Screener</a> · <a href="${montra}">Buy on Montra</a>`
+    : `\nChart: <a href="${montra}">Montra</a>`;
   const shown = buys.slice(-MAX_IN_ONE_POST);
   const body = shown.map((b) => formatBuy(b, card)).join("\n\n— — —\n\n");
   const more = buys.length > shown.length ? `\n\n+ ${buys.length - shown.length} more buys` : "";
