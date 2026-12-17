@@ -7,6 +7,7 @@ import type { TxLineScores } from "../../src/lib/txline/types";
 import { consumeSse, SseHttpError } from "./sse";
 import { pollLive, syncFixtures } from "../../src/lib/bigballs/sync";
 import { usedToday } from "../../src/lib/bigballs/client";
+import { buybotState, startBuybot } from "./buybot";
 
 // Always-on consumer of TxLINE's scores stream.
 //
@@ -200,7 +201,7 @@ async function main(): Promise<void> {
       // instance awake. Intentionally 503 when disconnected.
       const healthy = state.connected;
       res.writeHead(healthy ? 200 : 503, { "content-type": "application/json" });
-      res.end(JSON.stringify({ healthy, ...state }, null, 1));
+      res.end(JSON.stringify({ healthy, ...state, buybot: buybotState }, null, 1));
       return;
     }
     res.writeHead(404, { "content-type": "text/plain" });
@@ -468,6 +469,14 @@ const REPAIR_PAST_MS = 14 * 24 * 3600_000;
   };
   setTimeout(fixturesTick, 2 * 60_000);
   setInterval(fixturesTick, 6 * 60 * 60_000);
+}
+
+// $RIVALY buys → the Telegram group's Buys topic (worker/src/buybot.ts).
+// Off unless BUYBOT_TOKEN, BUYBOT_CHAT_ID and TELEGRAM_BOT_TOKEN are set.
+try {
+  startBuybot(db());
+} catch (e) {
+  console.error("[buybot] could not start:", (e as Error).message);
 }
 
 for (const signal of ["SIGTERM", "SIGINT"] as const) {
