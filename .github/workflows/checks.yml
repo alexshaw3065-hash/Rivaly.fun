@@ -44,8 +44,14 @@ jobs:
         working-directory: contracts
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
       - uses: foundry-rs/foundry-toolchain@v1
       - name: Install pinned dependencies
         run: bash script/install-deps.sh
+      - name: Write the payout parity cases from the app's settlement code
+        run: node contracts/script/parity-cases.ts
+        working-directory: .
       - name: Test
         run: forge test
