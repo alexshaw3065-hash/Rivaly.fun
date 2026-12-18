@@ -17,6 +17,8 @@ type TgMessage = {
   chat: TgChat;
   text?: string;
   caption?: string;
+  entities?: { type: string; url?: string }[];
+  caption_entities?: { type: string; url?: string }[];
   reply_to_message?: TgMessage;
   new_chat_members?: TgUser[];
 };
@@ -30,7 +32,20 @@ export type BotConfig = {
   officialCa: string;
   mainnetLive: boolean;
   watchNames: string[];
+  /** Link guard window (ms since epoch): links from members are removed while it's open. */
+  linkGuardFrom: number | null;
+  linkGuardUntil: number | null;
 };
+
+/** True while the link guard's window is open. Both ends must be set, so it's off by default. */
+export function linkGuardOn(cfg: Pick<BotConfig, "linkGuardFrom" | "linkGuardUntil">, now = Date.now()): boolean {
+  return cfg.linkGuardFrom != null && cfg.linkGuardUntil != null && now >= cfg.linkGuardFrom && now < cfg.linkGuardUntil;
+}
+
+function time(v: string | undefined): number | null {
+  const t = v?.trim() ? Date.parse(v.trim()) : NaN;
+  return Number.isFinite(t) ? t : null;
+}
 
 export function configFromEnv(): BotConfig | null {
   const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
@@ -46,6 +61,9 @@ export function configFromEnv(): BotConfig | null {
       .split(",")
       .map((n) => n.trim().replace(/^@/, "").toLowerCase())
       .filter(Boolean),
+    // ISO times with a zone, e.g. 2026-12-18T14:00:00+01:00
+    linkGuardFrom: time(process.env.TELEGRAM_LINK_GUARD_FROM),
+    linkGuardUntil: time(process.env.TELEGRAM_LINK_GUARD_UNTIL),
   };
 }
 
@@ -203,6 +221,8 @@ export async function handleUpdate(cfg: BotConfig, update: TgUpdate): Promise<vo
     repliedToBot: parent?.from?.username?.toLowerCase() === cfg.username,
     watchNames: cfg.watchNames,
     flags: { officialCa: cfg.officialCa, mainnetLive: cfg.mainnetLive },
+    linkGuard: linkGuardOn(cfg),
+    linkTargets: [...(msg.entities ?? []), ...(msg.caption_entities ?? [])].flatMap((e) => (e.type === "text_link" && e.url ? [e.url] : [])),
   });
 
   if (d.special === "whoami") {
@@ -223,11 +243,11 @@ export async function handleUpdate(cfg: BotConfig, update: TgUpdate): Promise<vo
     await call(cfg, "deleteMessage", { chat_id: msg.chat.id, message_id: msg.message_id }).catch(() => {});
     await call(cfg, "sendMessage", {
       chat_id: msg.chat.id,
-      text: replies.guardNotice,
+      text: d.guardReason === "link" ? replies.linkNotice : replies.guardNotice,
       message_thread_id: msg.is_topic_message ? msg.message_thread_id : undefined,
       ...QUIET,
     });
-    await forward(cfg, "removed", msg, text);
+    await forward(cfg, d.guardReason === "link" ? "removedLink" : "removed", msg, text);
     return;
   }
 

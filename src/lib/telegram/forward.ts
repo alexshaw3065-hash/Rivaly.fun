@@ -14,6 +14,7 @@ export const FORWARD_LABEL: Record<ForwardKind, string> = {
   complaint: "Complaint",
   mention: "Mention",
   removed: "Removed: unofficial address",
+  removedLink: "Removed: link",
 };
 
 export type Origin = {

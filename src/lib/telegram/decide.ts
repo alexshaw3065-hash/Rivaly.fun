@@ -14,7 +14,8 @@ export type ForwardKind =
   | "question"
   | "complaint"
   | "mention"
-  | "removed";
+  | "removed"
+  | "removedLink";
 
 export type Decision = {
   /** Text to post as a reply to the message. */
@@ -23,6 +24,8 @@ export type Decision = {
   forward?: ForwardKind;
   /** Has a contract address that isn't official: delete it if the sender isn't an admin. */
   guard?: boolean;
+  /** Why it's guarded, when it isn't an address: a link during the link guard's window. */
+  guardReason?: "link";
   /** Admin-chat command the route carries out itself. */
   special?: "whoami" | "setup";
   /**
@@ -42,9 +45,25 @@ export type Incoming = {
   /** Extra names that should be forwarded when mentioned (lowercase), e.g. the founder's handle. */
   watchNames: string[];
   flags: ReplyFlags;
+  /** The link guard's window is open: links from members (not ours) get removed. */
+  linkGuard?: boolean;
+  /** Hidden link targets (text links) in the message, which the text itself doesn't show. */
+  linkTargets?: string[];
 };
 
 const ADDRESS_RE = /0x[a-f0-9]{40}/gi;
+
+// Anything that reads as a link: a scheme, www., t.me/, or a bare domain with a common ending.
+const LINK_RE =
+  /(?:https?:\/\/|www\.)[^\s]+|\bt\.me\/[^\s]+|\b[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*\.(?:com|io|xyz|fun|app|net|org|co|me|gg|link|finance|exchange|site|online|top|vip|live|pro|club|info|to|ly|ai|dev|cc|bet|tech|market|money|trade|cash|space|world|lol)\b[^\s]*/gi;
+
+// Our own links stay: the site and app, and our X and Telegram.
+const OURS_RE = /^(?:https?:\/\/)?(?:[a-z0-9-]+\.)*rivaly\.fun(?:[\/?#].*)?$|^(?:https?:\/\/)?(?:www\.)?(?:x\.com|twitter\.com|t\.me)\/rivaly_fun\b/i;
+
+export function foreignLinks(text: string, targets: string[] = []): string[] {
+  const found = [...(text.match(LINK_RE) ?? []), ...targets];
+  return found.map((l) => l.replace(/[).,!?'"]+$/, "")).filter((l) => !OURS_RE.test(l));
+}
 
 // A message "looks like a question" when it has a question mark or opens
 // with a question word. Only those get an unprompted answer in the group, so
@@ -247,6 +266,9 @@ export function decide(m: Incoming): Decision {
   // 2. Scam guard: unofficial contract addresses in the group.
   if (!m.isPrivate && unofficialAddresses(text, m.flags.officialCa).length > 0) {
     return { guard: true };
+  }
+  if (!m.isPrivate && m.linkGuard && foreignLinks(text, m.linkTargets).length > 0) {
+    return { guard: true, guardReason: "link" };
   }
 
   // 3. Bug reports and ideas.
