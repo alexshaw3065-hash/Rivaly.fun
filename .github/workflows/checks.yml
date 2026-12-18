@@ -54,4 +54,8 @@ jobs:
         run: node contracts/script/parity-cases.ts
         working-directory: .
       - name: Test
-        run: forge test
+        run: forge test --no-match-contract ParityTest
+      - name: Payout parity (10,000 rooms against the app)
+        run: forge test --match-contract ParityTest
+        env:
+          FOUNDRY_PROFILE: parity
