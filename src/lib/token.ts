@@ -7,7 +7,7 @@ export const TOKEN = {
   /** The page is public. False makes it a 404 on the public site. */
   published: true as boolean,
   /** The official contract address. Null until it exists: the page then says any address is fake. */
-  address: null as string | null,
+  address: "0x3afe5444a57aa0f660b2bb8d03945216c3ff6144" as string | null,
   /** When it launches. The clock counts to launchAt, and the words say the same moment in UTC. Move them together. */
   launchAt: "2026-12-18T14:00:00Z",
   launchDay: "Friday 18\u00a0December",

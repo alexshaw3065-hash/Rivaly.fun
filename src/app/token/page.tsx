@@ -52,7 +52,7 @@ const BIG_MATCHES = [
 
 const PATH: { when: string; title: string; body: string }[] = [
   { when: "Now", title: "Testnet", body: "Rivaly is open for anyone to try." },
-  { when: "Next", title: "$RIVALY", body: `The token launches on ${TOKEN.network} on ${TOKEN.launchDay}.` },
+  { when: TOKEN.address ? "Now" : "Next", title: "$RIVALY", body: TOKEN.address ? `The token is live on ${TOKEN.network}.` : `The token launches on ${TOKEN.network} on ${TOKEN.launchDay}.` },
   { when: "Then", title: "Mainnet", body: "Rivaly leaves testing, and holders cast their first vote." },
 ];
 
