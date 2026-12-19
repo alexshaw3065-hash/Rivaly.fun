@@ -24,7 +24,7 @@ import { CHAT_ACTIVITY_EVENT, ROOM_TAB_EVENT, type ChatActivity } from "./room-t
 // so it keeps listening (and keeps feeding the stadium race) in the
 // background. All real data: TxLINE's line-ups and team stats, the room's own
 // entries and takeovers — nothing filled in. Chat is where the room opens:
-// the crowd is the point (engagement mechanism #4).
+// the crowd is the point.
 
 type Tab = "lineup" | "chat" | "stats" | "activity" | "overview";
 // Chat in the middle — the crowd is the heart of the room — with the match on
@@ -93,8 +93,7 @@ export function RoomTabs({
   // Where it's happening: the chat. Whenever it's out of sight (another tab,
   // or scrolled up to the stadium) new messages, match moments and pressure
   // alerts count up on the Chat tab and in a pill above the nav that takes
-  // you straight there. Engagement mechanisms #4 (collective effervescence:
-  // the room going off is the pull) and #9 (FOMO, from real activity only).
+  // you straight there. Only real activity counts.
   const chatRef = useRef<HTMLDivElement>(null);
   const [chatInView, setChatInView] = useState(false);
   const [chatBelow, setChatBelow] = useState(true);

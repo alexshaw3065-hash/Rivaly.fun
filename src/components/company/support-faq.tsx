@@ -44,8 +44,7 @@ export function SupportSearch() {
 }
 
 /**
- * The questions, grouped by topic, each opening in place (Polymarket's help
- * center). Typing in the search keeps only the questions that match; the
+ * The questions, grouped by topic, each opening in place. Typing in the search keeps only the questions that match; the
  * answers are always in the page's HTML for crawlers.
  */
 export function SupportFaq({ topics }: { topics: FaqTopic[] }) {

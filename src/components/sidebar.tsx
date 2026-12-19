@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { HomeIcon, SearchIcon, ColosseumIcon, ChevronIcon, PersonIcon, XIcon, TiktokIcon, LinkedInIcon, TelegramIcon } from "./icons";
+import { HomeIcon, SearchIcon, ColosseumIcon, ChevronIcon, PersonIcon, XIcon, TiktokIcon, LinkedInIcon, GitHubIcon, TelegramIcon } from "./icons";
 import { RivalyMark, RivalyWordmark } from "./rivaly-wordmark";
 import { SOCIALS } from "@/lib/socials";
 import { COMPANY_TABS } from "@/lib/company";
@@ -34,7 +34,7 @@ const baseLinks = [
   { href: "/arena", label: "Arena", Icon: ColosseumIcon },
 ];
 
-const SOCIAL_ICONS = { x: XIcon, telegram: TelegramIcon, tiktok: TiktokIcon, linkedin: LinkedInIcon } as const;
+const SOCIAL_ICONS = { x: XIcon, telegram: TelegramIcon, tiktok: TiktokIcon, linkedin: LinkedInIcon, github: GitHubIcon } as const;
 
 export function Sidebar() {
   const pathname = usePathname();

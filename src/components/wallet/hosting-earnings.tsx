@@ -16,9 +16,8 @@ import { claimHostEarnings } from "@/app/wallet/actions";
 //               transfer to your wallet
 // Private: only you see this unless you choose to show earnings on your profile.
 //
-// Engagement mechanisms (rivaly-engagement-psychology): #2 anticipation — the
-// pending number climbs in real time during a match; #7 investment — a
-// balance that builds up and is yours to claim.
+// The pending number climbs in real time during a match, and builds up into
+// a balance the host claims.
 
 export interface Earning {
   roomId: string;

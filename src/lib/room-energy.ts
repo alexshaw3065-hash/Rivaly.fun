@@ -8,9 +8,6 @@ import { foldMessage, levelsAt, newRace, type RaceSide, type RaceState, type Tak
 // message log into a starting RaceState (room-race.ts); the chat then feeds
 // every new backer message in with its server timestamp, so every phone
 // holds the same race and agrees on who holds the stadium.
-//
-// Engagement mechanisms #4 (collective effervescence) and #5 (social
-// identity/rivalry).
 
 const TICK_MS = 1000;
 

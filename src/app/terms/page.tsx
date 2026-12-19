@@ -13,8 +13,8 @@ export const metadata = pageMeta({
 // The Terms describe what the product actually does — every mechanic here is
 // checked against the code (settlement: lib/settlement; fees: planSettlement;
 // refunds; host claims; the beta's test USDC). When the product changes, this
-// changes, and POLICY_DATES.terms moves. Have a lawyer review before mainnet
-// and set COMPANY.entity / governingLaw once Rivaly is incorporated.
+// changes, and POLICY_DATES.terms moves. Set COMPANY.entity / governingLaw
+// once they apply.
 
 const TOC = [
   { id: "agreement", label: "These terms" },

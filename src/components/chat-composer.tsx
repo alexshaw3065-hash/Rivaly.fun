@@ -38,8 +38,7 @@ import { SidePill } from "./ui/controls";
 // stake, and one-tap reactions so a stranger can join in without composing
 // anything. It fills the screen under the room's floating bar (room-tabs).
 //
-// Engagement mechanism #4 (collective effervescence / social facilitation —
-// our engagement design notes): the live "watching" count
+// Everything here is real: the live "watching" count
 // is real presence, the heat count is real messages, and reactions float
 // over the stadium only when someone actually sends one. No simulated chatter.
 const HISTORY_PAGE = 50;

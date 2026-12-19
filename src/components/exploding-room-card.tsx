@@ -10,7 +10,7 @@ import { MatchBanner } from "./create-room/match-hero";
 import { RoomChatPreview } from "./room-chat-preview";
 import { abbreviateClaim } from "@/lib/team-identity";
 
-// The page's one signature artifact (see anti-slop-design-law.md) — not
+// The page's one signature piece — not
 // just a bigger RoomCard: the same team-colour match banner the create flow
 // uses (both crests over their kit colours, pitch or gridiron markings, a
 // live countdown), then the claim and the real split. Every number on it is

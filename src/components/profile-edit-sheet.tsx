@@ -49,7 +49,7 @@ function PencilBadge({ onClick }: { onClick: () => void }) {
 // real upload now (see cloudinary.ts): tap the photo to pick a file, tap
 // the pencil badge to reveal the ring-color picker (unchanged) — two
 // separate affordances on the same element, same "tap the photo to change
-// it" idea as the original Reddit reference, just backed by a real upload
+// it" idea, backed by a real upload
 // where the avatar's concerned.
 export function ProfileEditSheet({
   open,

@@ -12,8 +12,8 @@ import { ShareStoryButton } from "./share-story-button";
 // half, and the momentum chart it comes from; drag across the chart to read
 // any minute. After the whistle, the story can go out as a card.
 //
-// Engagement mechanisms #9 (a match story to retell — "they battered us and
-// still lost") and #2 (live, the pressure building is the tension itself).
+// It gives fans a match story to retell ("they battered us and still lost"),
+// and live, the pressure building is the tension itself.
 
 type Side = "home" | "away";
 type Momentum = { bars: MomentumBar[]; marks: MomentumMark[]; lastMinute: number };

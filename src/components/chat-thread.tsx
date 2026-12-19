@@ -24,8 +24,7 @@ import { haptic } from "@/lib/haptics";
 // divider. It sticks to the newest message unless you've scrolled up to
 // read — then new ones wait behind the "new messages" bar.
 //
-// Engagement mechanisms #4 (collective effervescence — a live, synchronous
-// crowd) and #5 (social identity — every line wears its side and stake).
+// The chat is a live crowd: every line shows the writer's side and stake.
 
 export type ReactionMap = Record<string, Record<string, string[]>>;
 

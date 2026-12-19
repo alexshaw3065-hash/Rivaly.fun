@@ -4,8 +4,7 @@ import { Drawer } from "vaul";
 import { useSearchOverlayOpen, closeSearchOverlay } from "@/lib/search-overlay-store";
 import { SearchBody } from "./search-body";
 
-// Mobile search as a real bottom sheet, the way Polymarket does it (they use
-// this same library, vaul): it rises over the page you were on, follows your
+// Mobile search as a real bottom sheet (built on the vaul library): it rises over the page you were on, follows your
 // finger when you drag it, and a quick flick down — or a drag past about a
 // third — dismisses it, with the page dimming behind. Dragging only starts
 // once the results are scrolled to the top, so scrolling a long list never

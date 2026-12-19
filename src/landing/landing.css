@@ -61,7 +61,16 @@ h1{font-weight:600;font-stretch:110%;letter-spacing:-.035em;line-height:1;text-w
 html{background:#0f6cd8} body{background:#11257a}
 
 /* ── nav: fixed like Pear's; turns ink once the hero has gone ───────────── */
-.nav{position:fixed;top:0;left:0;right:0;z-index:50;padding:12px 16px 0 22px;height:60px}
+.nav{position:sticky;top:0;z-index:50;padding:12px 16px 0 22px;height:60px;margin-bottom:-60px}
+/* the news line above it: the nav sits under it at the top of the page, then sticks once it has scrolled away */
+.news{position:relative;z-index:51;display:flex;align-items:center;justify-content:center;min-height:44px;padding:0 48px 0 16px;background:var(--ink);color:#fff;font-size:var(--ts)}
+.news[hidden]{display:none}
+.news a{display:flex;align-items:center;gap:9px;min-height:44px;color:inherit;text-decoration:none;white-space:nowrap}
+.news img{width:24px;height:24px;flex:none} .news b{font-weight:600} .news .more{display:none;color:var(--on-dark)}
+.news u{margin-left:3px;font-weight:600;text-underline-offset:4px;text-decoration-thickness:1px}
+.news button{position:absolute;right:2px;top:0;width:44px;height:44px;display:grid;place-items:center;padding:0;border:0;background:none;color:var(--on-dark);cursor:pointer}
+.news button svg{width:16px;height:16px} .news :focus-visible{outline:2px solid #fff;outline-offset:-4px;border-radius:8px}
+@media (min-width:600px){.news .more{display:inline}}
 .nav::before{content:"";position:absolute;inset:0 0 -34px;z-index:-1;pointer-events:none;
   background:linear-gradient(180deg,#0f6cd8 0%,#0f6cd8 55%,rgb(15 108 216/0) 100%);opacity:var(--navfade,0);transition:background .3s var(--ease),opacity .25s linear}
 body.past .nav::before{background:linear-gradient(180deg,var(--page) 0%,var(--page) 55%,rgb(238 243 249/0) 100%);opacity:1}
@@ -459,7 +468,7 @@ body.pinned .nav::before{opacity:0}
 @media (min-width:900px){
   :root{--t0:clamp(72px,7vw,108px);--t1:clamp(46px,4.5vw,63px);--t2:34px;--t3:23px;--tb:19px;--ts:16px;--tx:14px;--side:max(40px,calc((100% - 1120px)/2))}
   /* nav */
-  .nav{height:76px;padding:16px max(32px,calc((100% - 1200px)/2)) 0} .nav::before{inset-block:0 -30px}
+  .nav{height:76px;margin-bottom:-76px;padding:16px max(32px,calc((100% - 1200px)/2)) 0} .nav::before{inset-block:0 -30px}
   .brand svg{height:34px} .menu{display:none} .pill{height:44px;padding:0 22px}
   .nav-links{position:absolute;left:50%;transform:translateX(-50%);display:flex;gap:4px}
   .nav-links a{display:flex;align-items:center;height:44px;padding:0 16px;border-radius:99px;color:#fff;font-size:var(--ts);font-weight:600;letter-spacing:-.01em;text-decoration:none;transition:color .3s var(--ease),background-color .16s linear}

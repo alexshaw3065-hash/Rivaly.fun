@@ -11,10 +11,8 @@ import { Tabs } from "./ui/controls";
 import { Button } from "./ui/button";
 import { FilterIcon } from "./icons";
 import type { Room, Match } from "@/lib/types";
-import { isStuckMatch } from "@/lib/stuck-match";
 
-// The [filter icon][Rooms][Matches] content-type switcher, per the
-// our FOMO reference (their filter-icon-leading Tokens/Perps row).
+// The [filter icon][Rooms][Matches] content-type switcher.
 // Home-only (by design — Search stays a plain search, see
 // search/page.tsx) so the league-filtering behavior only lives in one
 // place. `selectedLeagues` is still owned by the parent rather than this
@@ -155,9 +153,9 @@ export function RoomsMatchesBrowser({
   // A match drops off the moment it ends (its rooms and result still open
   // from links and Mine), and the same as Home's server-read first paint, so
   // the list doesn't fill with yesterday's results a second after load.
-  // Stuck feeds (still "scheduled" hours after kick-off) stay off too.
+  // (useRealMatches already leaves out matches whose feed has stopped.)
   const playable = useMemo(
-    () => liveMatches.filter((m) => (m.status === "live" || m.status === "scheduled") && !isStuckMatch(m)),
+    () => liveMatches.filter((m) => m.status === "live" || m.status === "scheduled"),
     [liveMatches],
   );
   const browseMatches = useMemo(() => playable.filter(matchMatchesLeagues), [playable, matchMatchesLeagues]);

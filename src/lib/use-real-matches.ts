@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { createClient } from "@/lib/supabase/client";
 import { scoredCompetitionIds } from "@/lib/supabase/scored-competitions";
 import { mapMatchRow, MATCH_COLUMNS, type MatchRow } from "@/lib/supabase/match-mapper";
+import { isStuckMatch } from "@/lib/stuck-match";
 import type { Match } from "@/lib/types";
 
 // Read straight from the browser: public.matches has a public select policy
@@ -135,7 +136,11 @@ function subscribeLive(listener: () => void): () => void {
   };
 }
 
-/** Real fixtures and scores. No fixtures means an empty list — never sample matches. */
+/**
+ * Real fixtures and scores. No fixtures means an empty list — never sample
+ * matches. Matches whose feed has stopped are left out (stuck-match.ts),
+ * re-checked every minute: a stopped feed sends no update to react to.
+ */
 export function useRealMatches(): RealMatches {
   // Start from the shared cache (or this render's seed) — no loading flash.
   const seed = useContext(MatchesSeed);
@@ -164,5 +169,14 @@ export function useRealMatches(): RealMatches {
   // tells every mounted reader.
   useEffect(() => subscribeLive(() => setRows(cache?.rows ?? null)), []);
 
-  return useMemo(() => ({ matches: [...(rows ?? [])].sort(forDisplay), isReal: rows !== null, isLoading: rows === null && isLoading }), [rows, isLoading]);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(t);
+  }, []);
+
+  return useMemo(
+    () => ({ matches: (rows ?? []).filter((m) => !isStuckMatch(m, now)).sort(forDisplay), isReal: rows !== null, isLoading: rows === null && isLoading }),
+    [rows, isLoading, now],
+  );
 }

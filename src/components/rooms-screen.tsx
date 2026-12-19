@@ -28,8 +28,8 @@ const tabs: { id: RoomsTab; label: string }[] = [
 
 // The third nav tab (Home, Search, Rooms, Following, Wallet) — where you
 // actually go to place a bet, distinct from Home's lighter highlights reel.
-// Four sub-tabs instead of one long page: Discover is the endless-scroll
-// hook (the dopamine engine — infinite scroll, momentum-sorted by
+// Four sub-tabs instead of one long page: Discover is the main browse
+// (infinite scroll, sorted by momentum by
 // default), Live surfaces what's happening + what's about to, Following is
 // the social payoff (rooms from people you actually follow), and My Rooms
 // is the personal ledger (Created/Joined/Completed). Join Private Room

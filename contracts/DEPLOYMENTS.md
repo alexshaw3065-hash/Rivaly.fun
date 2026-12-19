@@ -4,7 +4,7 @@ Every Rivaly contract on a live chain. The source of each is published (Sourcify
 
 ## Elysium testnet (chain 99801), 2026-12-07
 
-Test money only: the token is our own **Test USDC** (SPEC §9, decision D1).
+Test money only: the token is our own **Test USDC** (SPEC §9).
 
 | Contract | Address |
 |---|---|

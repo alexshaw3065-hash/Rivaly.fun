@@ -9,8 +9,7 @@ import { SearchResultsList } from "./search-results-list";
 import { addRecentSearch } from "@/lib/use-recent-searches";
 
 // The desktop header's search pill, upgraded from a plain Link into a real
-// inline combobox — Polymarket's own desktop search behaves this way
-// (dropdown under the bar, not a page nav). Typing shows live grouped
+// inline combobox (a dropdown under the bar, not a page change). Typing shows live grouped
 // results right here (same data/logic as Search's query mode, just
 // capped — see SearchResultsList's `compact`); empty shows the same
 // SearchRollup Search uses for its idle state. Tapping a browse chip or

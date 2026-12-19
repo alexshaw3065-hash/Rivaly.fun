@@ -12,8 +12,8 @@ import { siteUrl } from "@/lib/site";
 // with the image attached, or a download where that isn't available.
 // Public rooms only (the card route refuses private ones).
 //
-// Engagement mechanisms: #5 social identity (my call, out loud) and #10
-// growth through people — the card carries a QR to the room with your referral.
+// Your call, out loud: the card carries a QR code to the room with your
+// referral.
 
 export function SharePositionButton({ roomId, username, variant = "button" }: { roomId: string; username: string; variant?: "button" | "link" | "icon" }) {
   const [open, setOpen] = useState(false);

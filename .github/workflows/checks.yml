@@ -1,0 +1,61 @@
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    name: App (types and tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Type check
+        run: npx next typegen && npx tsc --noEmit
+      - name: Unit tests
+        run: npm test
+
+  worker:
+    name: Live-scores worker (build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm install && npm run build
+        working-directory: worker
+
+  contracts:
+    name: Contracts (Foundry tests)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: contracts
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: foundry-rs/foundry-toolchain@v1
+      - name: Install pinned dependencies
+        run: bash script/install-deps.sh
+      - name: Write the payout parity cases from the app's settlement code
+        run: node contracts/script/parity-cases.ts
+        working-directory: .
+      - name: Test
+        run: forge test --no-match-contract ParityTest
+      - name: Payout parity (10,000 rooms against the app)
+        run: forge test --match-contract ParityTest
+        env:
+          FOUNDRY_PROFILE: parity

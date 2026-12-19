@@ -1,5 +1,4 @@
-// Hand-drawn, not pulled from an icon pack — see anti-slop-design-law.md on
-// generic outline icons. Bare marks, no filled tile behind them. Shared
+// Hand-drawn, not pulled from an icon pack. Bare marks, no filled tile behind them. Shared
 // across top-bar-icons.tsx, search-bar-row.tsx, and bookmark-button.tsx so
 // the same glyph doesn't get redrawn slightly differently in each place.
 
@@ -402,6 +401,21 @@ export function LinkedInIcon() {
         strokeWidth="1.4"
         strokeLinecap="round"
       />
+    </svg>
+  );
+}
+
+export function GitHubIcon() {
+  return (
+    <svg viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden>
+      <path
+        d="M7.9 16.6v-2.1c0-.8.2-1.4.6-1.8-2.6-.3-4.3-1.7-4.3-4.3 0-1 .3-1.9 1-2.6-.3-.9-.2-1.8.1-2.6 1 0 1.9.4 2.7 1a9 9 0 0 1 4 0c.8-.6 1.7-1 2.7-1 .3.8.4 1.7.1 2.6.7.7 1 1.6 1 2.6 0 2.6-1.7 4-4.3 4.3.4.4.6 1 .6 1.8v2.1"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path d="M7.9 14.9c-2.2.7-2.6-1.3-4-1.6" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
     </svg>
   );
 }

@@ -12,8 +12,7 @@ import { FollowButton } from "@/components/follow-button";
 // dot, one tap to challenge) and who to follow — picked from real
 // connections, strongest first (suggested_rivals(): took you on, in your
 // rooms, backing your matches, then top callers). One row, no grid: faces
-// and a single action each. Engagement mechanisms #5 (named rivalry — a
-// person, not a stat) and #9 (social proof from people like you).
+// and a single action each: a real person to play, not a statistic.
 
 interface Suggested {
   id: string;

@@ -14,8 +14,7 @@ export const metadata = pageMeta({
 
 // The screen itself is components/arena-screen.tsx; this wrapper gives the
 // page its title and description, and reads ?tab= so the screen starts on
-// the right tab without waiting for anything. Signed-in only (founder,
-// 2026-12-11); the database refuses the same lists to signed-out visitors.
+// the right tab without waiting for anything. Signed-in only; the database refuses the same lists to signed-out visitors.
 // A single shared post (/arena/p/…) stays open to everyone.
 export default async function ArenaPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { tab } = await searchParams;

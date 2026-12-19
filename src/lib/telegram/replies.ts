@@ -99,6 +99,8 @@ Please don't accept help from anyone who DMs you: they are not Rivaly.`,
 
   guardNotice: `I removed a message with a contract address that isn't Rivaly's. Use /token for details.`,
 
+  linkNotice: `I removed a message with a link. Only Rivaly's own links are allowed here right now, so please don't open links people send you.`,
+
   adminHelp: `Ref's admin commands:
 /whoami  Show this chat's id
 /setup  Refresh the bot's command menus

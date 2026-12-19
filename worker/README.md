@@ -66,6 +66,13 @@ NEXT_PUBLIC_SUPABASE_URL    required
 SUPABASE_SERVICE_ROLE_KEY   required — matches/match_events have no client write policies
 TXLINE_BASE_URL             optional — defaults to the devnet host
 PORT                        provided by Render; defaults to 8080
+
+# $RIVALY buy bot (src/buybot.ts): off unless all of these are set
+TELEGRAM_BOT_TOKEN          the Telegram bot that posts
+BUYBOT_CHAT_ID              the group, as @name or its numeric id
+BUYBOT_THREAD_ID            optional: the topic to post in
+BUYBOT_TOKEN                the token's contract address on Elysium
+BUYBOT_OFF                  set to 1 to stop it without removing the rest
 ```
 
 ## Running

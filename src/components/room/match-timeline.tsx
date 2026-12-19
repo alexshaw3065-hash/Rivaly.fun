@@ -17,8 +17,8 @@ import { Badge } from "../ui/surfaces";
 // play replays it (a full match in ~18s). Drag anywhere on the strip, moments
 // included, to any minute; tap a moment for what happened and how the room reacted.
 //
-// Engagement mechanism #9 (a story you can retell — "look how the room went
-// off at 67'") and #2 (anticipation: the live playhead creeping toward 90').
+// A story you can retell ("look how the room went off at 67'"), and live,
+// the playhead creeping toward 90'.
 
 const REPLAY_SECONDS = 18;
 // Which marker sits on top when moments fan out: goals first.

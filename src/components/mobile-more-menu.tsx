@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { MoreIcon, SunIcon, MoonIcon, XIcon, TiktokIcon, LinkedInIcon, TelegramIcon } from "./icons";
+import { MoreIcon, SunIcon, MoonIcon, XIcon, TiktokIcon, LinkedInIcon, GitHubIcon, TelegramIcon } from "./icons";
 import { ThemeToggle, useIsLightTheme } from "./theme-toggle";
 import { useCurrentUser } from "./current-user-provider";
 import { useSignOut } from "@/lib/use-sign-out";
@@ -26,7 +26,7 @@ function Chevron() {
 const ROW = "flex min-h-11 w-full items-center justify-between px-4 py-2 text-left text-body text-foreground transition-colors duration-100 hover:bg-overlay-1 active:bg-overlay-2";
 
 // Rivaly's official accounts (src/lib/socials.ts).
-const SOCIAL_ICONS = { x: XIcon, telegram: TelegramIcon, tiktok: TiktokIcon, linkedin: LinkedInIcon } as const;
+const SOCIAL_ICONS = { x: XIcon, telegram: TelegramIcon, tiktok: TiktokIcon, linkedin: LinkedInIcon, github: GitHubIcon } as const;
 
 // A real anchored dropdown — positioned off its trigger corner, not a
 // full-width bottom sheet. `absolute` (not `fixed`) inside a `relative`

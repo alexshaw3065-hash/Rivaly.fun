@@ -16,8 +16,8 @@
  * moments that deserve it (goals, wins, whales) — everywhere else calm.
  *
  * Light-mode neutrals are a clean near-white + warm-neutral surface tint,
- * deliberately not the reflexive "#f3f4f6 slop gray" or a cream/beige
- * editorial background flagged in anti-slop-design-law.md — same layering
+ * deliberately not the default "#f3f4f6" gray or a cream/beige
+ * editorial background — same layering
  * logic as dark, inverted. Accent hues are deepened slightly in light mode
  * (not just reused at the same value) so text usages (e.g. Wallet's +amount,
  * LiveBadge) clear AA contrast against white.
@@ -831,6 +831,17 @@ summary {
 
 /* Pressure ticker over the chat header: drops in, drains its timer, lifts
    out. Never covers the messages — it only takes the header's place. */
+/* The launch clock's digits drop into place as they change (/token). */
+@keyframes clock-digit {
+  from { transform: translateY(-70%); }
+}
+.clock-digit {
+  animation: clock-digit var(--dur-standard) var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  .clock-digit { animation: none; }
+}
+
 @keyframes ticker-in {
   from { transform: translateY(-105%); }
   to { transform: translateY(0); }

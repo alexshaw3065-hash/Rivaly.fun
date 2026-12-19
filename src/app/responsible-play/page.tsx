@@ -10,9 +10,8 @@ export const metadata = pageMeta({
   path: "/responsible-play",
 });
 
-// The counterweight to everything in the engagement-psychology skill: the
-// mechanisms Rivaly deliberately doesn't point at money (near-miss, loss-
-// chasing, bonuses) are named here as promises. Breaks and self-exclusion run
+// What Rivaly deliberately never does with money (near-misses, chasing
+// losses, bonuses) is named here as promises. Breaks and self-exclusion run
 // on the admin suspension today (profiles.suspended_until / banned_at block
 // staking, room creation, chat and posts — rooms/actions.ts, is_restricted);
 // self-serve limits and breaks in Settings come before real-money play. Keep

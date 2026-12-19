@@ -27,8 +27,7 @@ import type { EntrySide } from "@/lib/types";
 //
 // Public rooms only. Rendered by next/og (Satori): flexbox only, every
 // multi-child box says display:flex, images as data URIs or fetchable URLs.
-// Engagement mechanisms: #5 social identity (my call, my end of the stadium),
-// #2 anticipation (to win, live), #9 social proof for whoever sees it.
+// It shows my call, my end of the stadium and what I stand to win, live.
 
 const W = 1080;
 const H = 1350;

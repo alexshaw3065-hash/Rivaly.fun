@@ -25,6 +25,8 @@ const cfg: BotConfig = {
   officialCa: "",
   mainnetLive: false,
   watchNames: [],
+  linkGuardFrom: null,
+  linkGuardUntil: null,
 };
 const GROUP = { id: -100777, type: "supergroup" as const };
 const ada = { id: 1, is_bot: false, first_name: "Ada", username: "ada" };
@@ -150,4 +152,33 @@ test("a welcome comes down on the next message once it's 20 minutes old", async 
   // and only once
   await handleUpdate(cfg, msg("again", { chat: { id: -100904, type: "supergroup" } }));
   assert.equal(calls.filter((c) => c.method === "deleteMessage").length, 1);
+});
+
+test("during the link guard window a member's link is deleted, an admin's isn't, and our own links stay", async () => {
+  const on = { ...cfg, linkGuardFrom: Date.now() - 60_000, linkGuardUntil: Date.now() + 60_000 };
+  calls.length = 0;
+  await handleUpdate(on, msg("free tokens at claim-rivaly.xyz"));
+  assert.deepEqual(calls.map((c) => c.method), ["getChatMember", "deleteMessage", "sendMessage", "sendMessage"]);
+  assert.match(String(calls[2].body.text), /removed a message with a link/);
+  assert.match(String(calls[3].body.text), /^Removed: link · @ada/);
+  calls.length = 0;
+  await handleUpdate(on, msg("join here", { entities: [{ type: "text_link", url: "https://evil.example.com" }] }));
+  assert.ok(calls.some((c) => c.method === "deleteMessage"), "hidden text links count too");
+  calls.length = 0;
+  await handleUpdate(on, msg("rooms are on app.rivaly.fun and rivaly.fun/token, follow x.com/Rivaly_fun"));
+  assert.equal(calls.filter((c) => c.method === "deleteMessage").length, 0);
+});
+
+test("outside the window links are left alone", async () => {
+  const past = { ...cfg, linkGuardFrom: Date.now() - 120_000, linkGuardUntil: Date.now() - 60_000 };
+  calls.length = 0;
+  await handleUpdate(past, msg("check out example.com"));
+  assert.equal(calls.filter((c) => c.method === "deleteMessage").length, 0);
+});
+
+test("an admin's link is left alone during the window", async () => {
+  const on = { ...cfg, linkGuardFrom: Date.now() - 60_000, linkGuardUntil: Date.now() + 60_000 };
+  memberStatus = "administrator";
+  await handleUpdate(on, msg("buy on montra.xyz/token/0xabc"));
+  assert.equal(calls.filter((c) => c.method === "deleteMessage").length, 0);
 });

@@ -22,9 +22,8 @@ import { track } from "@/lib/analytics/track";
 // here (product decision): it's on the stake panel before anyone plays, on
 // results and receipts, and in the full guide.
 //
-// Engagement mechanisms (rivaly-engagement-psychology): #2 anticipation — the
-// pot locked until the result is decided is the beat before the whistle; #5 rivalry — it's
-// you against a named side, not odds against a house.
+// The point to get across: the pool waits until the result is decided, and
+// it's you against a named side, not odds against a house.
 
 const HOME = "Arsenal";
 const AWAY = "Chelsea";

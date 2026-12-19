@@ -8,9 +8,8 @@ import { Badge } from "./ui/surfaces";
 // A non-interactive teaser of a room's real chat on the Exploding card: the
 // latest lines, cycling slowly enough to read. Only ever real messages (this
 // room's own chat, read under the same rules as the room page); a room with
-// no chat yet shows nothing rather than a placeholder. Engagement mechanism
-// #4 (collective effervescence / social facilitation): the card's gap was
-// never data, it was people — "someone is talking in here right now".
+// no chat yet shows nothing rather than a placeholder. The card shows
+// people, not more data: "someone is talking in here right now".
 
 interface Line {
   id: string;

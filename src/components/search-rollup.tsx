@@ -78,8 +78,7 @@ function useTopicTiles(): TopicTile[] {
 // full-page state and a compact dropdown.
 //
 // The full page keeps Recents/Browse/Discussions. The compact dropdown
-// (Home's search bar, desktop's header combobox) instead mirrors
-// Polymarket's own mobile search exactly, by design: Recents
+// (Home's search bar, desktop's header combobox) instead shows Recents
 // (if any) then a plain "Trending" list — a term, a trend arrow, nothing
 // else. Trending terms are real (team names from matches that are live
 // right now, then the next kickoffs — see useTrendingTerms), not an invented
@@ -214,7 +213,7 @@ export function SearchRollup({
                 onClick={() => onSelectTab(f.id)}
                 className="flex h-10 items-center gap-2 rounded-full bg-surface px-4 text-label font-semibold text-foreground edge transition-[transform,background-color] duration-100 ease-out hover:bg-surface-elevated active:scale-[0.97]"
               >
-                {/* Monochrome, like Polymarket's own chips — the glyph shapes do the telling. */}
+                {/* Monochrome: the glyph shapes do the telling. */}
                 {Icon && (
                   <span className="text-foreground/80 [&_svg]:h-5 [&_svg]:w-5">
                     <Icon />
